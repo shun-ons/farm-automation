@@ -149,7 +149,7 @@ chore/<name>
 
 ```text
 chore/go-mod
-chore/esp-idf-config
+chore/arduino-board-config
 ```
 
 ---
@@ -357,7 +357,7 @@ Squash Merge
 ### マイコン側
 
 ```text
-idf.py build
+Arduino IDEで `firmware/firmware.ino` を「検証・コンパイル」
 ```
 
 が成功する。
@@ -436,9 +436,10 @@ PR4 ACK返信
 最低限:
 
 ```gitignore
-# ESP-IDF
-build/
-sdkconfig.old
+# Arduino IDE
+*.elf
+*.bin
+*.hex
 
 # Go
 *.test
@@ -458,15 +459,7 @@ Thumbs.db
 *.log
 ```
 
-`sdkconfig` を共有するかはプロジェクト方針による。
-
-共通設定は:
-
-```text
-sdkconfig.defaults
-```
-
-に寄せることを推奨する。
+ボード設定と必要なライブラリはREADMEに記録し、スケッチ本体には秘密情報を直接書かない。
 
 ---
 
@@ -661,4 +654,4 @@ main
 4. 1コミット1目的
 5. mainへ入れる前にbuild/test
 6. 秘密情報をコミットしない
-7. 通信仕様変更時はC側・Go側・仕様書を同時更新
+7. 通信仕様変更時はC++側・Go側・仕様書を同時更新

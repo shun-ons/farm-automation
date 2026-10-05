@@ -6,7 +6,7 @@
 
 対象:
 
-- マイコン側: C / ESP-IDF
+- マイコン側: C++ / Arduino IDE（ESP32）
 - サーバ側: Go
 
 目的:
@@ -77,14 +77,14 @@ lora_client
 
 悪い例:
 
-```c
-vTaskDelay(10000);
+```cpp
+delay(10000);
 ```
 
 良い例:
 
-```c
-#define SEND_INTERVAL_MS 10000
+```cpp
+constexpr unsigned long SEND_INTERVAL_MS = 10000;
 ```
 
 Go:
@@ -99,16 +99,16 @@ const responseTimeout = 5 * time.Second
 
 悪い例:
 
-```c
+```cpp
 // 5秒待つ
-vTaskDelay(...);
+delay(RESPONSE_TIMEOUT_MS);
 ```
 
 良い例:
 
-```c
+```cpp
 // サーバ応答待ち時間を確保する
-vTaskDelay(...);
+delay(RESPONSE_TIMEOUT_MS);
 ```
 
 コードを読めば分かる内容はコメントしない。
@@ -119,30 +119,28 @@ vTaskDelay(...);
 
 原則として小文字を使用する。
 
-## C
+## C++ / Arduino
 
 ```text
-main.c
-sensors.c
+firmware.ino
+sensors.cpp
 sensors.h
-lora.c
+lora.cpp
 lora.h
-protocol.c
+protocol.cpp
 protocol.h
 ```
 
 複数単語:
 
 ```text
-soil_sensor.c
-power_manager.c
+soil_sensor.cpp
+power_manager.cpp
 ```
 
 形式:
 
-```text
-snake_case
-```
+スケッチはフォルダ名と同じ名前の `.ino`、補助ファイルは `snake_case.cpp` / `snake_case.h` とする。
 
 ---
 
@@ -166,7 +164,7 @@ snake_case.go
 
 ---
 
-# 4. C 命名規則
+# 4. C++ 命名規則
 
 ## 4.1 関数
 
@@ -176,7 +174,7 @@ snake_case
 
 例:
 
-```c
+```cpp
 sensors_init()
 sensors_read()
 lora_send()
@@ -193,7 +191,7 @@ lora_*
 protocol_*
 ```
 
-これによりCで名前衝突を防ぐ。
+これによりモジュール間の名前衝突を防ぐ。
 
 ---
 
@@ -205,7 +203,7 @@ snake_case
 
 例:
 
-```c
+```cpp
 soil_moisture
 response_timeout_ms
 tx_buffer
@@ -222,17 +220,17 @@ UPPER_SNAKE_CASE
 
 例:
 
-```c
-#define DEVICE_ID "field-node-01"
-#define RESPONSE_TIMEOUT_MS 5000
-#define TX_BUFFER_SIZE 256
+```cpp
+constexpr char DEVICE_ID[] = "field-node-01";
+constexpr unsigned long RESPONSE_TIMEOUT_MS = 5000;
+constexpr size_t TX_BUFFER_SIZE = 256;
 ```
 
 ---
 
 ## 4.4 型
 
-typedef型:
+構造体型:
 
 ```text
 snake_case_t
@@ -240,7 +238,7 @@ snake_case_t
 
 例:
 
-```c
+```cpp
 telemetry_t
 server_response_t
 sensor_data_t
@@ -252,12 +250,12 @@ sensor_data_t
 
 型:
 
-```c
-typedef enum {
+```cpp
+enum device_state_t {
     DEVICE_STATE_IDLE,
     DEVICE_STATE_SENDING,
     DEVICE_STATE_WAITING_RESPONSE
-} device_state_t;
+};
 ```
 
 値:
@@ -282,7 +280,7 @@ sensor_valid
 
 ---
 
-# 5. C コードスタイル
+# 5. C++ コードスタイル
 
 ## 5.1 インデント
 
@@ -294,7 +292,7 @@ Tabは使用しない。
 
 ## 5.2 波括弧
 
-```c
+```cpp
 if (condition) {
     do_something();
 }
@@ -302,14 +300,12 @@ if (condition) {
 
 関数:
 
-```c
-esp_err_t sensors_init(void)
+```cpp
+bool sensors_init()
 {
     ...
 }
 ```
-
-ESP-IDFの既存コードに合わせる場合は、そのスタイルを優先してよい。
 
 ---
 
@@ -329,9 +325,9 @@ ESP-IDFの既存コードに合わせる場合は、そのスタイルを優先�
 
 ポインタ引数は必要に応じて確認する。
 
-```c
-if (out == NULL) {
-    return ESP_ERR_INVALID_ARG;
+```cpp
+if (out == nullptr) {
+    return false;
 }
 ```
 
@@ -343,63 +339,44 @@ if (out == NULL) {
 
 悪い例:
 
-```c
+```cpp
 lora_send(data, len);
 ```
 
 良い例:
 
-```c
-esp_err_t err = lora_send(data, len);
-
-if (err != ESP_OK) {
-    ESP_LOGE(TAG, "LoRa send failed");
+```cpp
+if (!lora_send(data, len)) {
+    Serial.println("ERROR: LoRa send failed");
 }
 ```
 
 ---
 
-# 6. ESP-IDF固有規則
+# 6. Arduino固有規則
 
-## 6.1 エラー型
+## 6.1 エラーの扱い
 
-可能な限り:
-
-```c
-esp_err_t
-```
-
-を利用する。
+初期実験では初期化・読取・送信・解析の成否を `bool` で返す。受信はバイト数を返し、0以下をタイムアウトや失敗として扱う。失敗の理由を区別する必要が出たら、C++の `enum` 等で表現する。
 
 ---
 
 ## 6.2 ログ
 
-```c
-ESP_LOGI()
-ESP_LOGW()
-ESP_LOGE()
-```
-
-を使用する。
-
-各ファイル:
-
-```c
-static const char *TAG = "lora";
-```
+`setup()` で `Serial.begin()` を呼び、`Serial.print()` / `Serial.println()` でログを出す。ログにはレベルとコンポーネント名を含める。
 
 例:
 
-```c
-ESP_LOGI(TAG, "TX sequence=%lu", sequence);
+```cpp
+Serial.print("INFO component=lora TX sequence=");
+Serial.println(sequence);
 ```
 
 ---
 
 ## 6.3 GPIO番号
 
-`main.c` に直接書かない。
+`firmware.ino` に直接書かない。
 
 ```text
 pins.h
@@ -675,7 +652,7 @@ snake_case
 }
 ```
 
-C / Go双方で同じフィールド名を使用する。
+C++ / Go双方で同じフィールド名を使用する。
 
 ---
 
@@ -714,7 +691,7 @@ field-node-02
 
 # 13. テスト命名
 
-## C
+## C++
 
 ```text
 test_<対象>_<条件>
@@ -749,7 +726,7 @@ Test<Function><Condition>
 
 TODOには理由を書く。
 
-```c
+```cpp
 // TODO: 実機センサー確定後に校正値を設定する。
 ```
 
@@ -766,9 +743,9 @@ TODO(#12):
 - 意味不明な1文字変数の乱用
 - マジックナンバー
 - エラー無視
-- 巨大なmain関数
+- 巨大な `setup()` / `loop()`
 - 複数モジュールから同一GPIOを直接操作
-- LoRaドライバ処理をmainへ直書き
+- LoRaドライバ処理を `firmware.ino` へ直書き
 - JSON文字列を複数箇所で手組みする
 - デバッグ用コードを残したままmainへマージ
 
@@ -776,7 +753,7 @@ TODO(#12):
 
 # 16. フォーマット・静的解析
 
-## C
+## C++ / Arduino
 
 推奨:
 
@@ -784,7 +761,7 @@ TODO(#12):
 clang-format
 ```
 
-ESP-IDFビルド警告も確認する。
+Arduino IDEの「検証・コンパイル」でビルド警告も確認する。
 
 ---
 

@@ -4,6 +4,8 @@
 
 本書は初期通信実験で使用するESP32側ファームウェアの詳細設計を定義する。
 
+各ファイルの関数シグネチャ、引数、戻り値、失敗条件は[ESP32ファームウェア ファイル別API仕様](firmware_file_spec.md)を参照する。
+
 今回の責務は以下に限定する。
 
 - センサー値取得
@@ -18,8 +20,8 @@
 ## 2. 開発環境
 
 - MCU: ESP32
-- SDK: ESP-IDF
-- 言語: C
+- 開発環境: Arduino IDE（ESP32ボード対応）
+- 言語: C++
 - 通信: LoRa
 - デバッグ: USBシリアル
 
@@ -28,29 +30,26 @@
 ## 3. ディレクトリ構成
 
 ```text
-firmware/esp32/
-├─ CMakeLists.txt
-├─ sdkconfig.defaults
-│
-└─ main/
-   ├─ CMakeLists.txt
-   ├─ main.c
-   ├─ app_config.h
-   ├─ pins.h
-   ├─ types.h
-   ├─ sensors.c
-   ├─ sensors.h
-   ├─ lora.c
-   ├─ lora.h
-   ├─ protocol.c
-   └─ protocol.h
+firmware/
+├─ firmware.ino
+├─ app_config.h
+├─ pins.h
+├─ types.h
+├─ sensors.cpp
+├─ sensors.h
+├─ lora.cpp
+├─ lora.h
+├─ protocol.cpp
+└─ protocol.h
 ```
+
+Arduino IDEでは `firmware/firmware.ino` を開く。スケッチ名とフォルダ名を一致させ、同じフォルダに補助の `.cpp` / `.h` ファイルを置く。
 
 ---
 
 ## 4. 各ファイルの責務
 
-### main.c
+### firmware.ino
 
 全体制御。
 
@@ -84,13 +83,12 @@ ACK解析
 
 例:
 
-```c
-#define DEVICE_ID "field-node-01"
+```cpp
+constexpr char DEVICE_ID[] = "field-node-01";
+constexpr unsigned long SEND_INTERVAL_MS = 10000;
+constexpr uint32_t RESPONSE_TIMEOUT_MS = 5000;
 
-#define SEND_INTERVAL_MS 10000
-#define RESPONSE_TIMEOUT_MS 5000
-
-#define LORA_FREQUENCY ...
+// LORA_FREQUENCY は採用するモジュールに合わせて定義する。
 ```
 
 LoRa周波数・出力等は使用するモジュールと国内利用条件に合わせて設定する。
@@ -103,7 +101,7 @@ GPIO定義。
 
 例:
 
-```c
+```cpp
 #define PIN_SOIL_SENSOR 34
 
 #define PIN_LORA_SCK 18
@@ -122,33 +120,33 @@ GPIO定義。
 
 アプリケーション共通型。
 
-```c
-typedef struct {
+```cpp
+struct telemetry_t {
     uint32_t sequence;
     float soil_moisture;
     float temperature;
     float humidity;
-} telemetry_t;
+};
 
-typedef struct {
+struct server_response_t {
     uint32_t sequence;
     bool success;
     char message[64];
-} server_response_t;
+};
 ```
 
 ---
 
-## 5. sensors.c / sensors.h
+## 5. sensors.cpp / sensors.h
 
 センサー値取得を担当する。
 
 ### API
 
-```c
-esp_err_t sensors_init(void);
+```cpp
+bool sensors_init();
 
-esp_err_t sensors_read(
+bool sensors_read(
     float *soil_moisture,
     float *temperature,
     float *humidity
@@ -169,14 +167,14 @@ humidity      = 60.0
 
 ---
 
-## 6. protocol.c / protocol.h
+## 6. protocol.cpp / protocol.h
 
 JSON生成と応答解析を担当する。
 
 ### Telemetry生成
 
-```c
-esp_err_t protocol_encode_telemetry(
+```cpp
+bool protocol_encode_telemetry(
     const telemetry_t *telemetry,
     char *buffer,
     size_t buffer_size
@@ -198,8 +196,8 @@ esp_err_t protocol_encode_telemetry(
 
 ### ACK解析
 
-```c
-esp_err_t protocol_decode_response(
+```cpp
+bool protocol_decode_response(
     const char *payload,
     server_response_t *response
 );
@@ -217,16 +215,16 @@ esp_err_t protocol_decode_response(
 
 ---
 
-## 7. lora.c / lora.h
+## 7. lora.cpp / lora.h
 
 LoRaハードウェア依存部分を分離する。
 
 ### API
 
-```c
-esp_err_t lora_init(void);
+```cpp
+bool lora_init();
 
-esp_err_t lora_send(
+bool lora_send(
     const uint8_t *data,
     size_t length
 );
@@ -242,67 +240,72 @@ int lora_receive(
 
 ---
 
-## 8. main.c 処理フロー
+## 8. firmware.ino 処理フロー
 
 擬似コード:
 
-```c
-void app_main(void)
+```cpp
+bool initialized = false;
+uint32_t sequence = 0;
+
+void setup()
 {
-    sensors_init();
-    lora_init();
+    Serial.begin(115200);
+    initialized = sensors_init() && lora_init();
+}
 
-    uint32_t sequence = 0;
-
-    while (1) {
-        telemetry_t telemetry = {0};
-
-        telemetry.sequence = ++sequence;
-
-        sensors_read(
-            &telemetry.soil_moisture,
-            &telemetry.temperature,
-            &telemetry.humidity
-        );
-
-        char tx_buffer[256];
-
-        protocol_encode_telemetry(
-            &telemetry,
-            tx_buffer,
-            sizeof(tx_buffer)
-        );
-
-        lora_send(
-            (uint8_t *)tx_buffer,
-            strlen(tx_buffer)
-        );
-
-        uint8_t rx_buffer[256];
-
-        int len = lora_receive(
-            rx_buffer,
-            sizeof(rx_buffer),
-            RESPONSE_TIMEOUT_MS
-        );
-
-        if (len > 0) {
-            server_response_t response;
-
-            protocol_decode_response(
-                (char *)rx_buffer,
-                &response
-            );
-
-            // sequence一致確認
-        } else {
-            // timeout
-        }
-
-        vTaskDelay(...);
+void loop()
+{
+    if (!initialized) {
+        Serial.println("ERROR: initialization failed");
+        delay(SEND_INTERVAL_MS);
+        return;
     }
+
+    telemetry_t telemetry{};
+    telemetry.sequence = ++sequence;
+
+    if (!sensors_read(&telemetry.soil_moisture,
+                      &telemetry.temperature,
+                      &telemetry.humidity)) {
+        Serial.println("ERROR: sensor read failed");
+        delay(SEND_INTERVAL_MS);
+        return;
+    }
+
+    char tx_buffer[256];
+    if (!protocol_encode_telemetry(&telemetry, tx_buffer, sizeof(tx_buffer)) ||
+        !lora_send(reinterpret_cast<const uint8_t *>(tx_buffer), strlen(tx_buffer))) {
+        Serial.println("ERROR: telemetry send failed");
+        delay(SEND_INTERVAL_MS);
+        return;
+    }
+
+    uint8_t rx_buffer[256];
+    int len = lora_receive(rx_buffer, sizeof(rx_buffer) - 1, RESPONSE_TIMEOUT_MS);
+    if (len > 0) {
+        rx_buffer[len] = '\0';
+        server_response_t response{};
+        if (!protocol_decode_response(reinterpret_cast<const char *>(rx_buffer), &response)) {
+            Serial.println("WARN: invalid ACK");
+        } else if (response.sequence != telemetry.sequence) {
+            Serial.println("WARN: sequence mismatch");
+        } else if (!response.success) {
+            Serial.println("WARN: server returned error");
+        } else {
+            Serial.println("INFO: matching ACK received");
+        }
+    } else if (len == 0) {
+        Serial.println("WARN: response timeout");
+    } else {
+        Serial.println("ERROR: receive failed");
+    }
+
+    delay(SEND_INTERVAL_MS);
 }
 ```
+
+上記は処理の概念例。実装時は送受信した `sequence` と `status` をシリアルログへ出力する。
 
 ---
 
@@ -355,20 +358,14 @@ WARN: response timeout sequence=15
 
 ## 11. ログ
 
-ESP-IDF標準ログを使用する。
-
-```c
-ESP_LOGI()
-ESP_LOGW()
-ESP_LOGE()
-```
+Arduinoの `Serial.print()` / `Serial.println()` を使用する。`setup()` で `Serial.begin()` を呼び、Arduino IDEのシリアルモニタを同じボーレートに設定する。
 
 例:
 
 ```text
-I TELEMETRY: soil=35.2 temp=27.4 humidity=68.2
-I LORA: TX seq=15
-I LORA: RX seq=15 status=ok
+INFO TELEMETRY: soil=35.2 temp=27.4 humidity=68.2
+INFO LORA: TX seq=15
+INFO LORA: RX seq=15 status=ok
 ```
 
 ---
@@ -441,10 +438,10 @@ sequence matched
 例:
 
 ```text
-I SENSOR: soil=35.2 temp=27.4 humidity=68.2
-I LORA: TX sequence=21
-I LORA: RX sequence=21
-I SERVER: status=ok
+INFO SENSOR: soil=35.2 temp=27.4 humidity=68.2
+INFO LORA: TX sequence=21
+INFO LORA: RX sequence=21
+INFO SERVER: status=ok
 ```
 
 ---
