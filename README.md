@@ -11,8 +11,8 @@
 ### マイコン側
 
 - ESP32
-- ESP-IDF
-- C
+- Arduino IDE（ESP32ボード対応）
+- C++
 - LoRa
 - 土壌水分センサー
 - 温湿度センサー
@@ -63,29 +63,27 @@ farm-sensor-experiment/
 │
 ├─ docs/
 │  ├─ designs/
-│  │  ├─ overall-design.md
-│  │  ├─ mcu-detailed-design.md
-│  │  └─ server-detailed-design.md
+│  │  ├─ overall_design.md
+│  │  ├─ mcu_detailed_design.md
+│  │  ├─ server_detailed_design.md
+│  │  ├─ firmware_file_spec.md
+│  │  └─ server_file_spec.md
 │  │
 │  └─ rules/
-│     ├─ coding-rules.md
-│     └─ git-rules.md
+│     ├─ coding_rules.md
+│     └─ git_rules.md
 │
 ├─ firmware/
-│  ├─ CMakeLists.txt
-│  ├─ sdkconfig.defaults
-│  └─ main/
-│     ├─ CMakeLists.txt
-│     ├─ main.c
-│     ├─ app_config.h
-│     ├─ pins.h
-│     ├─ types.h
-│     ├─ sensors.c
-│     ├─ sensors.h
-│     ├─ lora.c
-│     ├─ lora.h
-│     ├─ protocol.c
-│     └─ protocol.h
+│  ├─ firmware.ino
+│  ├─ app_config.h
+│  ├─ pins.h
+│  ├─ types.h
+│  ├─ sensors.cpp
+│  ├─ sensors.h
+│  ├─ lora.cpp
+│  ├─ lora.h
+│  ├─ protocol.cpp
+│  └─ protocol.h
 │
 └─ server/
    ├─ cmd/
@@ -114,16 +112,18 @@ farm-sensor-experiment/
 
 `docs/designs/`
 
-- [全体設計](docs/designs/overall-design.md)
-- [マイコン詳細設計](docs/designs/mcu-detailed-design.md)
-- [サーバ詳細設計](docs/designs/server-detailed-design.md)
+- [全体設計](docs/designs/overall_design.md)
+- [マイコン詳細設計](docs/designs/mcu_detailed_design.md)
+- [サーバ詳細設計](docs/designs/server_detailed_design.md)
+- [ESP32ファームウェア ファイル別API仕様](docs/designs/firmware_file_spec.md)
+- [Goサーバ ファイル別API仕様](docs/designs/server_file_spec.md)
 
 ### 開発ルール
 
 `docs/rules/`
 
-- [コーディング規則](docs/rules/coding-rules.md)
-- [Git利用規則](docs/rules/git-rules.md)
+- [コーディング規則](docs/rules/coding_rules.md)
+- [Git利用規則](docs/rules/git_rules.md)
 
 ---
 
@@ -161,22 +161,16 @@ TX ACK sequence=15
 
 ### ESP32
 
-ESP-IDF環境で実行します。
+Arduino IDEで `firmware/firmware.ino` を開き、使用するESP32ボードとシリアルポートを選択して「検証・コンパイル」後に「書き込み」を実行します。ログはシリアルモニタで確認します。
 
-```bash
-cd firmware/esp32
-idf.py build
-idf.py flash monitor
-```
-
-実際のシリアルポートやボード設定は使用するESP32に合わせて設定してください。
+ESP32ボード対応環境と、採用するLoRa・センサー用ライブラリを別途用意します。ボード設定、シリアルポート、ライブラリは実機に合わせて選択してください。
 
 ### Server
 
 ```bash
 cd server
 go mod tidy
-go run ./cmd/farm-server
+go run ./cmd
 ```
 
 LoRa受信機のデバイスパスは、使用機器に応じて設定します。
@@ -195,7 +189,7 @@ LoRa受信機のデバイスパスは、使用機器に応じて設定します�
 - サーバ側は受信・解析・応答に集中する
 - まずは単純な双方向通信を完成させる
 - 通信が安定してから機能を追加する
-- C側とGo側で通信仕様を一致させる
+- C++側とGo側で通信仕様を一致させる
 - 通信仕様を変更する場合は両側と設計資料を同時更新する
 
 ---
@@ -211,7 +205,7 @@ feature/server-telemetry
 feature/lora-ack
 ```
 
-詳細は [Git利用規則](docs/rules/git-rules.md) を参照してください。
+詳細は [Git利用規則](docs/rules/git_rules.md) を参照してください。
 
 ---
 

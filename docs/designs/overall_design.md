@@ -62,8 +62,8 @@
 ### 畑側
 
 - MCU: ESP32
-- 言語: C
-- SDK: ESP-IDF
+- 言語: C++
+- 開発環境: Arduino IDE（ESP32ボード対応）
 - 通信: LoRa
 - センサー:
   - 土壌水分
@@ -195,34 +195,41 @@ ESP32                         Server
 farm-sensor-experiment/
 ├─ README.md
 ├─ docs/
-│  ├─ overall-design.md
-│  └─ protocol.md
+│  ├─ designs/
+│  │  ├─ overall_design.md
+│  │  ├─ mcu_detailed_design.md
+│  │  ├─ server_detailed_design.md
+│  │  ├─ firmware_file_spec.md
+│  │  └─ server_file_spec.md
+│  └─ rules/
+│     ├─ coding_rules.md
+│     └─ git_rules.md
 │
 ├─ firmware/
-│  └─ esp32/
-│     ├─ CMakeLists.txt
-│     ├─ sdkconfig.defaults
-│     └─ main/
-│        ├─ CMakeLists.txt
-│        ├─ main.c
-│        ├─ sensors.c
-│        ├─ sensors.h
-│        ├─ lora.c
-│        ├─ lora.h
-│        ├─ protocol.c
-│        ├─ protocol.h
-│        └─ types.h
+│  ├─ firmware.ino
+│  ├─ app_config.h
+│  ├─ pins.h
+│  ├─ types.h
+│  ├─ sensors.cpp
+│  ├─ sensors.h
+│  ├─ lora.cpp
+│  ├─ lora.h
+│  ├─ protocol.cpp
+│  └─ protocol.h
 │
 └─ server/
    ├─ cmd/
-   │  └─ farm-server/
-   │     └─ main.go
+   │  └─ main.go
    ├─ internal/
+   │  ├─ domain/
+   │  │  └─ telemetry.go
    │  ├─ lora/
+   │  │  ├─ client.go
    │  │  ├─ serial.go
    │  │  └─ protocol.go
    │  └─ service/
-   │     └─ telemetry.go
+   │     └─ telemetry_service.go
+   ├─ tests/
    ├─ go.mod
    └─ go.sum
 ```

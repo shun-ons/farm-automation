@@ -4,6 +4,8 @@
 
 本書は初期通信実験における自宅サーバ側ソフトウェアの詳細設計を定義する。
 
+各ファイルの関数シグネチャ、引数、戻り値、失敗条件は[Goサーバ ファイル別API仕様](server_file_spec.md)を参照する。
+
 今回の責務は以下に限定する。
 
 - LoRa受信機からデータを取得
@@ -31,8 +33,7 @@
 ```text
 server/
 ├─ cmd/
-│  └─ farm-server/
-│     └─ main.go
+│  └─ main.go
 │
 ├─ internal/
 │  ├─ domain/
@@ -65,7 +66,7 @@ server/
 - 設定読込
 - シリアルポート初期化
 - LoRa Receiver開始
-- 受信ループ
+- サービスの受信ループ開始
 - Graceful shutdown
 
 処理:
@@ -181,10 +182,11 @@ func DecodeTelemetry(payload []byte) (domain.Telemetry, error)
 
 確認項目:
 
-- `type == "telemetry"`
-- device_idが空でない
-- sequenceが有効
-- 数値がJSONとして解析可能
+- 必須フィールドが揃っている
+- 各フィールドのJSON上の型が正しい
+- 数値を対応するGoの型へ変換できる
+
+`type`、`device_id`、`sequence`、値の範囲は `domain.Telemetry.Validate()` で確認する。
 
 ### ACK Encode
 
@@ -211,7 +213,8 @@ func EncodeResponse(resp domain.Response) ([]byte, error)
 
 ```go
 type TelemetryService struct {
-    lora lora.Client
+    client lora.Client
+    logger *slog.Logger
 }
 ```
 
@@ -314,40 +317,14 @@ telemetry
 
 概念コード:
 
-```go
-for {
-    payload, err := client.Receive(ctx)
-    if err != nil {
-        log.Printf("receive error: %v", err)
-        continue
-    }
-
-    telemetry, err := protocol.DecodeTelemetry(payload)
-    if err != nil {
-        // error response
-        continue
-    }
-
-    log.Printf(
-        "device=%s seq=%d soil=%.1f temp=%.1f humidity=%.1f",
-        telemetry.DeviceID,
-        telemetry.Sequence,
-        telemetry.SoilMoisture,
-        telemetry.Temperature,
-        telemetry.Humidity,
-    )
-
-    response := domain.Response{
-        Type:     "ack",
-        Sequence: telemetry.Sequence,
-        Status:   "ok",
-    }
-
-    payload, _ = protocol.EncodeResponse(response)
-
-    client.Send(ctx, payload)
-}
+```text
+main: シグナルを受け取れるcontextを作り、run(ctx)を呼ぶ
+run: 設定読込 → LoRaクライアント生成 → サービス生成 → Run(ctx) → Close()
+Run: Receive(ctx) → HandlePayload(ctx, payload) → 次の受信へ
+HandlePayload: DecodeTelemetry → Validate → ACK生成 → Send(ctx, ack)
 ```
+
+関数ごとの入出力とエラー条件は[Goサーバ ファイル別API仕様](server_file_spec.md)に定義する。
 
 ---
 
@@ -377,7 +354,7 @@ for {
 ### JSON decode error
 
 - ログ出力
-- 可能であればerror ACK
+- `sequence` が確定できない場合はACKを返さない
 
 ### Validation error
 
@@ -414,9 +391,8 @@ Process exit
 
 - 正常Telemetry
 - 不正JSON
-- type不正
-- device_idなし
-- soil範囲外
+- 必須フィールド欠落
+- フィールドの型不正
 - ACK encode
 
 ### telemetry_service_test.go
@@ -429,8 +405,11 @@ Process exit
 Telemetry受信
 → ACK送信
 
-不正Telemetry
+値の範囲が不正なTelemetry
 → Error ACK
+
+JSON構文が不正なTelemetry
+→ ACKを送らない
 
 sequence=100
 → ACK sequence=100
@@ -445,7 +424,7 @@ sequence=100
 ```bash
 cd server
 go mod tidy
-go run ./cmd/farm-server
+go run ./cmd
 ```
 
 実機シリアルを使用するため、Linuxユーザーが対象デバイスへアクセスできる権限を設定する。
