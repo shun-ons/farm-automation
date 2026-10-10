@@ -1,6 +1,8 @@
 #include <Arduino.h>
 
 #include "app_config.h"
+#include "pins.h"
+#include "types.h"
 
 void setup()
 {
