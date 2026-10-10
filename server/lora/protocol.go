@@ -23,27 +23,27 @@ func DecodeTelemetry(payload []byte) (domain.Telemetry, error) {
 	}
 
 	if t.Type == nil {
-		return domain.Telemetry{}, errors.New("type is not exist")
+		return domain.Telemetry{}, errors.New("'type' is required")
 	}
 
 	if t.DeviceID == nil {
-		return domain.Telemetry{}, errors.New("deviceID is not exist")
+		return domain.Telemetry{}, errors.New("'device_id' is required")
 	}
 
 	if t.Sequence == nil {
-		return domain.Telemetry{}, errors.New("sequence is not exist")
+		return domain.Telemetry{}, errors.New("'sequence' is required")
 	}
 
 	if t.SoilMoisture == nil {
-		return domain.Telemetry{}, errors.New("soil Moisture is not exist")
+		return domain.Telemetry{}, errors.New("'soil_moisture' is required")
 	}
 
 	if t.Temperature == nil {
-		return domain.Telemetry{}, errors.New("temperature is not exist")
+		return domain.Telemetry{}, errors.New("'temperature' is required")
 	}
 
 	if t.Humidity == nil {
-		return domain.Telemetry{}, errors.New("humidity is not exist")
+		return domain.Telemetry{}, errors.New("'humidity' is required")
 	}
 
 	return domain.Telemetry{
@@ -58,16 +58,17 @@ func DecodeTelemetry(payload []byte) (domain.Telemetry, error) {
 
 func EncodeResponse(resp domain.Response) ([]byte, error) {
 	if resp.Type != "ack" {
-		return nil, errors.New("invalid response type")
+		return nil, errors.New("response type must be 'ack'")
 	}
 
 	if resp.Sequence == 0 {
-		return nil, errors.New("sequence number is required")
+		return nil, errors.New("sequence must be greater than zero")
 	}
 
-	if resp.Status != 'ok' || resp.Status != 'error' {
-		return nil, errors.New("invalid response status")
+	if resp.Status != "ok" && resp.Status != "error" {
+		return nil, errors.New("response status must be 'ok' or 'error'")
 	}
+
 	responsePayload, err := json.Marshal(resp)
 	if err != nil {
 		return nil, err
