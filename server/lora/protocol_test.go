@@ -2,6 +2,7 @@ package lora_test
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/shun-ons/farm-automation/server/domain"
@@ -111,5 +112,85 @@ func assertDecodeError(t *testing.T, payload []byte) {
 	}
 	if got != (domain.Telemetry{}) {
 		t.Fatalf("on error got %+v, want zero Telemetry", got)
+	}
+}
+
+func TestEncodeResponseValid(t *testing.T) {
+	tests := []struct {
+		name string
+		resp domain.Response
+		want string
+	}{
+		{
+			name: "ok without message",
+			resp: domain.Response{Type: "ack", Sequence: 1, Status: "ok"},
+			want: `{"type":"ack","sequence":1,"status":"ok"}`,
+		},
+		{
+			name: "error without message",
+			resp: domain.Response{Type: "ack", Sequence: 15, Status: "error"},
+			want: `{"type":"ack","sequence":15,"status":"error"}`,
+		},
+		{
+			name: "ok with message",
+			resp: domain.Response{Type: "ack", Sequence: 42, Status: "ok", Message: "telemetry received"},
+			want: `{"type":"ack","sequence":42,"status":"ok","message":"telemetry received"}`,
+		},
+		{
+			name: "error with message",
+			resp: domain.Response{Type: "ack", Sequence: 15, Status: "error", Message: "invalid telemetry"},
+			want: `{"type":"ack","sequence":15,"status":"error","message":"invalid telemetry"}`,
+		},
+		{
+			name: "maximum sequence and escaped message",
+			resp: domain.Response{Type: "ack", Sequence: 4294967295, Status: "ok", Message: "受信\n\"確認\""},
+			want: `{"type":"ack","sequence":4294967295,"status":"ok","message":"受信\n\"確認\""}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			payload, err := lora.EncodeResponse(tt.resp)
+			if err != nil {
+				t.Fatalf("EncodeResponse() returned error: %v", err)
+			}
+			// キーの順序には依存せず、項目の存在・型・値を確認する。
+			var got, want map[string]any
+			if err := json.Unmarshal(payload, &got); err != nil {
+				t.Fatalf("invalid encoded JSON: %v", err)
+			}
+			if err := json.Unmarshal([]byte(tt.want), &want); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %s, want %s", payload, tt.want)
+			}
+		})
+	}
+}
+
+func TestEncodeResponseInvalid(t *testing.T) {
+	tests := []struct {
+		name   string
+		modify func(*domain.Response)
+	}{
+		{"empty type", func(r *domain.Response) { r.Type = "" }},
+		{"wrong type", func(r *domain.Response) { r.Type = "telemetry" }},
+		{"zero sequence", func(r *domain.Response) { r.Sequence = 0 }},
+		{"empty status", func(r *domain.Response) { r.Status = "" }},
+		{"ng status", func(r *domain.Response) { r.Status = "ng" }},
+		{"uppercase status", func(r *domain.Response) { r.Status = "OK" }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resp := domain.Response{Type: "ack", Sequence: 1, Status: "ok"}
+			tt.modify(&resp)
+			payload, err := lora.EncodeResponse(resp)
+			if err == nil {
+				t.Fatal("EncodeResponse() returned no error")
+			}
+			if payload != nil {
+				t.Fatalf("on error got %s, want nil payload", payload)
+			}
+		})
 	}
 }
