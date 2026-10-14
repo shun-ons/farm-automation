@@ -1,7 +1,6 @@
 package lora
 
 import (
-	"errors"
 	"context"
 )
 
