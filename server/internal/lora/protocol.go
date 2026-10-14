@@ -3,7 +3,7 @@ package lora
 import (
 	"encoding/json"
 	"errors"
-	"github.com/shun-ons/farm-automation/server/domain"
+	"github.com/shun-ons/farm-automation/server/internal/domain"
 )
 
 type telemetryPayload struct {
