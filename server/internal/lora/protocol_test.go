@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/shun-ons/farm-automation/server/domain"
-	"github.com/shun-ons/farm-automation/server/lora"
+	"github.com/shun-ons/farm-automation/server/internal/domain"
+	"github.com/shun-ons/farm-automation/server/internal/lora"
 )
 
 func TestDecodeTelemetryValid(t *testing.T) {
