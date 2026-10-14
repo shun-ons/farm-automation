@@ -1,8 +1,6 @@
 package lora
 
-import (
-	"context"
-)
+import "context"
 
 type Client interface {
 	Receive(ctx context.Context) ([]byte, error)
