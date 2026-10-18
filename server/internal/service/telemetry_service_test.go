@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/shun-ons/farm-automation/server/internal/domain"
+	"github.com/shun-ons/farm-automation/server/internal/lora"
 )
 
 type mockClient struct {
@@ -26,6 +27,40 @@ func (c *mockClient) Send(_ context.Context, payload []byte) error {
 }
 
 func (c *mockClient) Close() error { return nil }
+
+func TestNewTelemetryService(t *testing.T) {
+	client := &mockClient{}
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	for _, tt := range []struct {
+		name    string
+		client  lora.Client
+		logger  *slog.Logger
+		wantErr bool
+	}{
+		{"valid", client, logger, false},
+		{"nil client", nil, logger, true},
+		{"nil logger", client, nil, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, err := NewTelemetryService(tt.client, tt.logger)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("NewTelemetryService() error = %v, want error = %v", err, tt.wantErr)
+			}
+			if tt.wantErr {
+				if s != nil {
+					t.Fatal("expected nil service on error")
+				}
+				return
+			}
+			if s == nil {
+				t.Fatal("expected non-nil service")
+			}
+			if s.client != tt.client || s.logger != tt.logger {
+				t.Fatal("service did not retain the supplied client and logger")
+			}
+		})
+	}
+}
 
 func TestHandlePayload(t *testing.T) {
 	sendErr := errors.New("send failed")

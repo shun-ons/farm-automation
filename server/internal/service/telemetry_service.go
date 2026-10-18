@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"github.com/shun-ons/farm-automation/server/internal/domain"
@@ -11,6 +12,20 @@ import (
 type TelemetryService struct {
 	client lora.Client
 	logger *slog.Logger
+}
+
+func NewTelemetryService(client lora.Client, logger *slog.Logger) (*TelemetryService, error) {
+	if client == nil {
+		return nil, errors.New("client is required")
+	}
+	if logger == nil {
+		return nil, errors.New("logger is required")
+	}
+
+	return &TelemetryService{
+		client: client,
+		logger: logger,
+	}, nil
 }
 
 func (s *TelemetryService) HandlePayload(ctx context.Context, payload []byte) error {
