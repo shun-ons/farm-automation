@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/shun-ons/farm-automation/server/internal/domain"
 	"github.com/shun-ons/farm-automation/server/internal/lora"
@@ -15,9 +16,13 @@ import (
 type mockClient struct {
 	sent    [][]byte
 	sendErr error
+	receive func(context.Context) ([]byte, error)
 }
 
-func (c *mockClient) Receive(context.Context) ([]byte, error) {
+func (c *mockClient) Receive(ctx context.Context) ([]byte, error) {
+	if c.receive != nil {
+		return c.receive(ctx)
+	}
 	return nil, errors.New("unexpected Receive call")
 }
 
@@ -27,6 +32,122 @@ func (c *mockClient) Send(_ context.Context, payload []byte) error {
 }
 
 func (c *mockClient) Close() error { return nil }
+
+func TestRunProcessesPackets(t *testing.T) {
+	valid := `{"type":"telemetry","device_id":"field-node-01","sequence":15,"soil_moisture":35.2,"temperature":27.4,"humidity":68.2}`
+	invalid := `{"type":"telemetry","device_id":"field-node-01","sequence":16,"soil_moisture":101,"temperature":27.4,"humidity":68.2}`
+	for _, tt := range []struct {
+		name     string
+		packets  []string
+		sendErr  error
+		wantACKs []domain.Response
+	}{
+		{"multiple packets", []string{valid, valid}, nil, []domain.Response{{Type: "ack", Sequence: 15, Status: "ok"}, {Type: "ack", Sequence: 15, Status: "ok"}}},
+		{"malformed then valid", []string{"{", valid}, nil, []domain.Response{{Type: "ack", Sequence: 15, Status: "ok"}}},
+		{"invalid then valid", []string{invalid, valid}, nil, []domain.Response{{Type: "ack", Sequence: 16, Status: "error"}, {Type: "ack", Sequence: 15, Status: "ok"}}},
+		{"send failure then next packet", []string{valid, valid}, errors.New("send failed"), []domain.Response{{Type: "ack", Sequence: 15, Status: "ok"}, {Type: "ack", Sequence: 15, Status: "ok"}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			received := 0
+			client := &mockClient{sendErr: tt.sendErr}
+			client.receive = func(context.Context) ([]byte, error) {
+				if received == len(tt.packets) {
+					cancel()
+					return nil, ctx.Err()
+				}
+				packet := tt.packets[received]
+				received++
+				return []byte(packet), nil
+			}
+			s, err := NewTelemetryService(client, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Run(ctx); err != nil {
+				t.Fatalf("Run() error = %v", err)
+			}
+			if received != len(tt.packets) || len(client.sent) != len(tt.wantACKs) {
+				t.Fatalf("received %d packets, sent %d ACKs; want %d packets, %d ACKs", received, len(client.sent), len(tt.packets), len(tt.wantACKs))
+			}
+			for i, payload := range client.sent {
+				var ack domain.Response
+				if err := json.Unmarshal(payload, &ack); err != nil {
+					t.Fatal(err)
+				}
+				want := tt.wantACKs[i]
+				if ack.Type != want.Type || ack.Sequence != want.Sequence || ack.Status != want.Status {
+					t.Fatalf("ACK %d = %+v, want %+v", i, ack, want)
+				}
+			}
+		})
+	}
+}
+
+func TestRunAlreadyCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	client := &mockClient{receive: func(context.Context) ([]byte, error) {
+		t.Fatal("Receive called with already canceled context")
+		return nil, nil
+	}}
+	s, err := NewTelemetryService(client, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Run(ctx); err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+}
+
+func TestRunCancellationWhileReceiving(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	started := make(chan struct{})
+	client := &mockClient{receive: func(ctx context.Context) ([]byte, error) {
+		close(started)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}}
+	s, err := NewTelemetryService(client, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- s.Run(ctx) }()
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("Run did not start receiving")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Run() error = %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Run did not stop after cancellation")
+	}
+}
+
+func TestRunReceiveError(t *testing.T) {
+	receiveErr := errors.New("device disconnected")
+	client := &mockClient{receive: func(context.Context) ([]byte, error) {
+		return nil, receiveErr
+	}}
+	s, err := NewTelemetryService(client, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Run(context.Background()); !errors.Is(err, receiveErr) {
+		t.Fatalf("Run() error = %v, want %v", err, receiveErr)
+	}
+	if len(client.sent) != 0 {
+		t.Fatal("unexpected ACK after receive error")
+	}
+}
 
 func TestNewTelemetryService(t *testing.T) {
 	client := &mockClient{}

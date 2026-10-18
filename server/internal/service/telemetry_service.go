@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 
 	"github.com/shun-ons/farm-automation/server/internal/domain"
@@ -68,4 +69,25 @@ func (s *TelemetryService) HandlePayload(ctx context.Context, payload []byte) er
 
 	s.logger.Info("sent ACK", "sequence", response.Sequence, "status", response.Status)
 	return validationErr
+}
+
+func (s *TelemetryService) Run(ctx context.Context) error {
+	for {
+		if ctx.Err() != nil {
+			return nil
+		}
+
+		payload, err := s.client.Receive(ctx)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("receive telemetry: %w", err)
+		}
+
+		err = s.HandlePayload(ctx, payload)
+		if err != nil && ctx.Err() != nil {
+			return nil
+		}
+	}
 }
