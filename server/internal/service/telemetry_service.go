@@ -1,0 +1,56 @@
+package service
+
+import (
+	"context"
+	"log/slog"
+
+	"github.com/shun-ons/farm-automation/server/internal/domain"
+	"github.com/shun-ons/farm-automation/server/internal/lora"
+)
+
+type TelemetryService struct {
+	client lora.Client
+	logger *slog.Logger
+}
+
+func (s *TelemetryService) HandlePayload(ctx context.Context, payload []byte) error {
+	telemetry, err := lora.DecodeTelemetry(payload)
+	if err != nil {
+		s.logger.Error("failed to decode telemetry", "error", err)
+		return err
+	}
+
+	validationErr := telemetry.Validate()
+	if validationErr != nil {
+		s.logger.Error("invalid telemetry data", "sequence", telemetry.Sequence, "error", validationErr)
+		if telemetry.Sequence == 0 {
+			return validationErr
+		}
+	} else {
+		s.logger.Info("received telemetry data", "device_id", telemetry.DeviceID, "sequence", telemetry.Sequence, "soil_moisture", telemetry.SoilMoisture, "temperature", telemetry.Temperature, "humidity", telemetry.Humidity)
+	}
+
+	response := domain.Response{
+		Type:     "ack",
+		Sequence: telemetry.Sequence,
+		Status:   "ok",
+	}
+	if validationErr != nil {
+		response.Status = "error"
+		response.Message = "invalid telemetry"
+	}
+
+	responsePayload, err := lora.EncodeResponse(response)
+	if err != nil {
+		s.logger.Error("failed to encode response", "error", err)
+		return err
+	}
+
+	if err := s.client.Send(ctx, responsePayload); err != nil {
+		s.logger.Error("failed to send response", "error", err)
+		return err
+	}
+
+	s.logger.Info("sent ACK", "sequence", response.Sequence, "status", response.Status)
+	return validationErr
+}
