@@ -117,6 +117,7 @@ farm-sensor-experiment/
 - [サーバ詳細設計](docs/designs/server_detailed_design.md)
 - [ESP32ファームウェア ファイル別API仕様](docs/designs/firmware_file_spec.md)
 - [Goサーバ ファイル別API仕様](docs/designs/server_file_spec.md)
+- [EV2・R2 シリアル通信の調査メモ](docs/designs/lora_ev2_research.md)
 
 ### 開発ルール
 

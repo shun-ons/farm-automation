@@ -131,6 +131,8 @@ func (s *TelemetryService) HandlePayload(ctx context.Context, payload []byte) er
 
 ## 9. 実装前に確定する事項
 
+使用予定機器の仕様調査、初期実験の設計案、未確認事項は[EV2・R2 シリアル通信の調査メモ](lora_ev2_research.md)に記録する。設計案は未採用であり、以下の未決定事項を確定した時点で本書へ反映する。
+
 - LoRa受信機の型番とUSBシリアル上のパケット境界・送信手順
 - デバイスパス、ボーレート、通信タイムアウトの設定方法
 - 機器が1パケットに載せられる最大JSONサイズ
