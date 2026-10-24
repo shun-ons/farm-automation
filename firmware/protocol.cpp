@@ -31,6 +31,16 @@ bool protocol_json_string_valid(const char *&cursor)
             if (*cursor == 'u' && std::strncmp(cursor, "u0000", 5) == 0) {
                 return false;
             }
+            if (*cursor == 'u') {
+                for (int index = 0; index < 4; ++index) {
+                    ++cursor;
+                    if (!(protocol_is_digit(*cursor) ||
+                          (*cursor >= 'a' && *cursor <= 'f') ||
+                          (*cursor >= 'A' && *cursor <= 'F'))) {
+                        return false;
+                    }
+                }
+            }
         } else if (character >= 0x80) {
             int remaining = character >= 0xC2 && character <= 0xDF ? 1 :
                             character >= 0xE0 && character <= 0xEF ? 2 :

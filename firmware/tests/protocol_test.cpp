@@ -179,6 +179,32 @@ void test_protocol_decode_invalid_ack()
     test_check(!protocol_decode_response("{}", nullptr), "Null response must fail");
 }
 
+void test_protocol_decode_unicode_escape_validation()
+{
+    const char *invalid_escapes[] = {
+        R"(\uZZZZ)", R"(\ug000)", R"(\u0g00)", R"(\u00g0)", R"(\u000g)",
+        R"(\u)", R"(\u1)", R"(\u12)", R"(\u123)"
+    };
+    const std::string prefix = R"({"type":"ack","sequence":1,"status":"ok)";
+    for (const char *escape : invalid_escapes) {
+        const std::string payload = prefix + escape + R"(error"})";
+        server_response_t response{99, false, "unchanged"};
+        test_check(!protocol_decode_response(payload.c_str(), &response),
+                   "Malformed Unicode escape must not turn status into ok");
+        test_check(response.sequence == 99 && !response.success &&
+                       std::strcmp(response.message, "unchanged") == 0,
+                   "Malformed Unicode escape must preserve response");
+        test_check(!protocol_decode_response((prefix + escape).c_str(), &response),
+                   "Truncated Unicode escape must fail without reading past the input");
+    }
+    server_response_t response{};
+    test_check(protocol_decode_response(
+        R"({"type":"ack","sequence":1,"status":"ok","message":"\u00Af\u00aF\uD83D\uDE00\\uZZZZ"})",
+        &response), "Valid hex cases, surrogate pairs, and escaped backslashes must decode");
+    test_check(response.success && std::strcmp(response.message, "¯¯😀\\uZZZZ") == 0,
+               "Valid Unicode and literal backslash text must retain their meaning");
+}
+
 void test_protocol_decode_message_capacity()
 {
     const std::string prefix = "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\",\"message\":\"";
@@ -212,6 +238,7 @@ int main()
     test_protocol_encode_invalid_values();
     test_protocol_decode_valid_ack();
     test_protocol_decode_invalid_ack();
+    test_protocol_decode_unicode_escape_validation();
     test_protocol_decode_message_capacity();
     std::puts("PASS: telemetry encoding and ACK decoding, invalid inputs, and capacities");
     return 0;
