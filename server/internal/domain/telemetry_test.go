@@ -2,6 +2,7 @@ package domain
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -51,6 +52,10 @@ func TestTelemetryValidateInvalidMetadata(t *testing.T) {
 		{"wrong type", func(v *Telemetry) { v.Type = "ack" }},
 		{"empty device ID", func(v *Telemetry) { v.DeviceID = "" }},
 		{"zero sequence", func(v *Telemetry) { v.Sequence = 0 }},
+		{"long device ID", func(v *Telemetry) { v.DeviceID = strings.Repeat("a", 33) }},
+		{"non ASCII device ID", func(v *Telemetry) { v.DeviceID = "畑" }},
+		{"space in device ID", func(v *Telemetry) { v.DeviceID = "field node" }},
+		{"punctuation in device ID", func(v *Telemetry) { v.DeviceID = "field.node" }},
 	}
 
 	for _, tt := range tests {
@@ -61,6 +66,16 @@ func TestTelemetryValidateInvalidMetadata(t *testing.T) {
 				t.Fatal("Validate() returned nil for invalid telemetry")
 			}
 		})
+	}
+}
+
+func TestTelemetryValidateDeviceIDBoundary(t *testing.T) {
+	for _, id := range []string{"a", strings.Repeat("a", 32), "AZaz09-_"} {
+		telemetry := validTelemetry()
+		telemetry.DeviceID = id
+		if err := telemetry.Validate(); err != nil {
+			t.Fatalf("valid device ID %q: %v", id, err)
+		}
 	}
 }
 

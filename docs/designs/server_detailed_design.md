@@ -42,6 +42,7 @@ server/
 │  ├─ lora/
 │  │  ├─ client.go
 │  │  ├─ serial.go
+│  │  ├─ serial_linux.go
 │  │  └─ protocol.go
 │  │
 │  └─ service/
@@ -252,7 +253,7 @@ telemetry
 
 ### device_id
 
-空文字は禁止。
+ASCII英数字・ハイフン・アンダースコアの1～32文字とする。
 
 ### soil_moisture
 
@@ -349,7 +350,8 @@ HandlePayload: DecodeTelemetry → Validate → ACK生成 → Send(ctx, ack)
 ### Serial read error
 
 - ログ出力
-- 再度受信を試みる
+- サイズ超過・未完行は内部で破棄し、次のLFから受信を再開
+- 切断など継続不能なI/Oエラーは終了する。自動再接続はしない
 
 ### JSON decode error
 
@@ -364,6 +366,7 @@ HandlePayload: DecodeTelemetry → Validate → ACK生成 → Send(ctx, ack)
 
 - ログ出力
 - 初期実験では過度な自動再送は行わない
+- シリアル書き込み失敗時はポートを閉じ、次の受信エラーで終了する
 
 ---
 
@@ -419,12 +422,12 @@ sequence=100
 
 ## 17. 初期実験での起動方法
 
-概念:
+Linuxでの起動例（詳細は[GoサーバREADME](../../server/README.md)）:
 
 ```bash
 cd server
-go mod tidy
-go run ./cmd
+go mod download
+LORA_DEVICE=/dev/ttyUSB0 go run ./cmd
 ```
 
 実機シリアルを使用するため、Linuxユーザーが対象デバイスへアクセスできる権限を設定する。
