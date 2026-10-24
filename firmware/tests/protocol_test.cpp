@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <string>
 
 #include "app_config.h"
 #include "protocol.h"
@@ -106,12 +107,139 @@ void test_protocol_encode_invalid_values()
     }
 }
 
+void test_protocol_decode_valid_ack()
+{
+    server_response_t response{99, false, "old message"};
+    test_check(protocol_decode_response(
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\"}", &response),
+        "Valid ok ACK must decode");
+    test_check(response.sequence == 1 && response.success && response.message[0] == '\0',
+               "Missing message must clear the old message");
+    test_check(protocol_decode_response(
+        " { \"status\":\"error\", \"message\":\"invalid telemetry\","
+        "\"sequence\":4294967295, \"type\":\"ack\" } ", &response),
+        "Error ACK with reordered fields must decode");
+    test_check(response.sequence == UINT32_MAX && !response.success &&
+               std::strcmp(response.message, "invalid telemetry") == 0,
+               "Error status must decode as success=false");
+    test_check(protocol_decode_response(
+        "{\"type\":\"a\\u0063k\",\"sequence\":42,\"status\":\"ok\","
+        "\"message\":\"\\u6e29\\u5ea6\\n\\\"\\\\\",\"extra\":[true,null,{}]}", &response),
+        "Unicode, escapes, and unknown fields must decode");
+    test_check(response.sequence == 42 && response.success &&
+               std::strcmp(response.message, "温度\n\"\\") == 0,
+               "Escapes must decode to UTF-8 text");
+}
+
+void test_protocol_decode_invalid_ack()
+{
+    const char *invalid[] = {
+        "", "null", "[]", "true", "{}", "{", "{\"type\":\"ack\",}",
+        "{\"sequence\":1,\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"sequence\":1}",
+        "{\"type\":\"telemetry\",\"sequence\":1,\"status\":\"ok\"}",
+        "{\"type\":null,\"sequence\":1,\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"sequence\":\"1\",\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"sequence\":true,\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"sequence\":null,\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"sequence\":0,\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"sequence\":-1,\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"sequence\":1.5,\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"sequence\":4294967296,\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"sequence\":1e999,\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"sequence\":01,\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"sequence\":1.,\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"sequence\":1e,\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":\"OK\"}",
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":false}",
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\",\"message\":null}",
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\",\"message\":42}",
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\"}garbage",
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\"}{}",
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\",\"status\":\"error\"}",
+        "{\"type\":\"ack\\u0000other\",\"sequence\":1,\"status\":\"ok\"}",
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\",\"message\":\"bad\nline\"}",
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\",\"message\":\"\\q\"}",
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\",\"message\":\"\\uD800\"}",
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\",\"message\":\"\xC0\x80\"}",
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\",\"message\":\"\xED\xA0\x80\"}",
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\",\"message\":\"\xF4\x90\x80\x80\"}",
+        "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\",\"message\":\"\xE3"
+    };
+    for (const char *payload : invalid) {
+        server_response_t response{99, true, "unchanged"};
+        test_check(!protocol_decode_response(payload, &response), "Invalid ACK must fail");
+        test_check(response.sequence == 99 && response.success &&
+                   std::strcmp(response.message, "unchanged") == 0,
+                   "Failed decoding must not modify the response");
+    }
+    server_response_t response{};
+    test_check(!protocol_decode_response(nullptr, &response), "Null payload must fail");
+    test_check(!protocol_decode_response("{}", nullptr), "Null response must fail");
+}
+
+void test_protocol_decode_unicode_escape_validation()
+{
+    const char *invalid_escapes[] = {
+        R"(\uZZZZ)", R"(\ug000)", R"(\u0g00)", R"(\u00g0)", R"(\u000g)",
+        R"(\u)", R"(\u1)", R"(\u12)", R"(\u123)"
+    };
+    const std::string prefix = R"({"type":"ack","sequence":1,"status":"ok)";
+    for (const char *escape : invalid_escapes) {
+        const std::string payload = prefix + escape + R"(error"})";
+        server_response_t response{99, false, "unchanged"};
+        test_check(!protocol_decode_response(payload.c_str(), &response),
+                   "Malformed Unicode escape must not turn status into ok");
+        test_check(response.sequence == 99 && !response.success &&
+                       std::strcmp(response.message, "unchanged") == 0,
+                   "Malformed Unicode escape must preserve response");
+        test_check(!protocol_decode_response((prefix + escape).c_str(), &response),
+                   "Truncated Unicode escape must fail without reading past the input");
+    }
+    server_response_t response{};
+    test_check(protocol_decode_response(
+        R"({"type":"ack","sequence":1,"status":"ok","message":"\u00Af\u00aF\uD83D\uDE00\\uZZZZ"})",
+        &response), "Valid hex cases, surrogate pairs, and escaped backslashes must decode");
+    test_check(response.success && std::strcmp(response.message, "¯¯😀\\uZZZZ") == 0,
+               "Valid Unicode and literal backslash text must retain their meaning");
+}
+
+void test_protocol_decode_message_capacity()
+{
+    const std::string prefix = "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\",\"message\":\"";
+    server_response_t response{};
+    test_check(protocol_decode_response((prefix + std::string(63, 'a') + "\"}").c_str(),
+                                        &response), "63-byte message must fit");
+    test_check(std::strlen(response.message) == 63 && response.message[63] == '\0',
+               "Message must be terminated");
+    test_check(!protocol_decode_response((prefix + std::string(64, 'a') + "\"}").c_str(),
+                                         &response), "64-byte message must fail");
+    std::string unicode_message;
+    for (int index = 0; index < 21; ++index) {
+        unicode_message += "温";
+    }
+    test_check(protocol_decode_response((prefix + unicode_message + "\"}").c_str(), &response),
+               "UTF-8 message capacity must use bytes");
+    test_check(!protocol_decode_response((prefix + unicode_message + "a\"}").c_str(), &response),
+               "UTF-8 message exceeding byte capacity must fail");
+    const std::string ack = "{\"type\":\"ack\",\"sequence\":1,\"status\":\"ok\"}";
+    test_check(protocol_decode_response((ack + std::string(199 - ack.size(), ' ')).c_str(),
+                                        &response), "199-byte JSON must fit with LF");
+    test_check(!protocol_decode_response((ack + std::string(200 - ack.size(), ' ')).c_str(),
+                                         &response), "200-byte JSON leaves no space for LF");
+}
+
 int main()
 {
     test_protocol_encode_valid();
     test_protocol_encode_capacity();
     test_protocol_encode_boundaries();
     test_protocol_encode_invalid_values();
-    std::puts("PASS: telemetry JSON, capacity, rounding, and invalid values");
+    test_protocol_decode_valid_ack();
+    test_protocol_decode_invalid_ack();
+    test_protocol_decode_unicode_escape_validation();
+    test_protocol_decode_message_capacity();
+    std::puts("PASS: telemetry encoding and ACK decoding, invalid inputs, and capacities");
     return 0;
 }
