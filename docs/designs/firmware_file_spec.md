@@ -108,3 +108,22 @@ int lora_receive(uint8_t *buffer, size_t buffer_size, uint32_t timeout_ms);
 - 実機の最大ペイロード長に合わせたバッファ容量
 
 これらを決める際は `app_config.h`、`pins.h`、関係する `.cpp` と本書を更新する。
+
+## EV2の設定確認・初期設定API（通常送受信APIとは別）
+
+初期設定の診断には以下を使用する。通常のセンサー周期からは呼び出さない。
+具体的な配線・値・操作は [EV2の実機確認手順](lora_hardware_check.md) を参照する。
+
+| 関数 | 責務 |
+|---|---|
+| `bool lora_check_init()` | GPIOとUART1を設定モード用に初期化する。AUX待機に期限を設ける。設定を書き込まず、設定モードに留まる。 |
+| `bool lora_aux_is_ready()` | AUXの現在のHigh/Lowを返す。単独ではUART・無線通信成功を保証しない。 |
+| `bool lora_read_config(uint8_t *registers, size_t capacity)` | 0x00～0x05を読み出す。容量不足・無応答・不正応答を拒否し、成功時だけ6バイトをコピーする。 |
+| `bool lora_apply_field_config()` | 明示操作専用。22S ver.2.0・互換形式を確認し、初期通信向け設定と疎通用キーを書き込む。応答と設定の再読を検査する。失敗時も一部設定が変わった可能性があるため、自動再試行しない。 |
+
+`lora_apply_field_config()` は独立した設定用スケッチから明示入力で呼ぶ。
+無線送信は行わず、キーをログに出力しない。通常スケッチへの自動設定は組み込まない。
+
+`bool lora_read_device_info(uint8_t *registers, size_t capacity)` は0x08の製品バージョンと
+0x09の拡張設定を読む診断API。容量2バイト以上を要求し、成功時だけ出力を更新する。
+機器の実値を返し、期待バージョンとの一致判定は設定書き込み側で行う。
