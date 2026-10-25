@@ -102,6 +102,19 @@ int lora_receive(uint8_t *buffer, size_t buffer_size, uint32_t timeout_ms);
 
 ## 9. 未決定の実機依存事項
 
+SHT40I単体の確認では`firmware/sht40.h` / `sht40.cpp`を使用する。
+`bool sht40_init()`はWire初期化とアドレスへのACKを確認する。
+`bool sht40_read(float *temperature, float *humidity)`は℃と%RHを取得し、
+未初期化・null・I2C失敗・CRC不一致ではfalseを返し両出力を保持する。
+GPIOは`pins.h`、通信設定と確認周期は`app_config.h`へ定義する。
+本体の`sensors_read`への統合はまだ行わない。
+手順・制限は[SHT40Iの確認手順](sht40_hardware_check.md)を参照する。
+
+土壌水分センサー単体の確認は`firmware/tests/soil_hardware_check/`を使用する。
+`SOIL_MOISTURE_PIN`で指定したADC入力の生値とmVを表示し、パーセント換算は行わない。
+取得・表示は標準ADC APIを使用する。本体への統合は未実施。
+手順・測定範囲の制限は[土壌水分センサーの確認手順](soil_hardware_check.md)を参照する。
+
 - ESP32、LoRaモジュール、センサーの型番と配線
 - LoRa周波数、出力、変調設定と、使用するArduinoライブラリ
 - センサーの校正式と異常値の判定方法
