@@ -3,6 +3,8 @@ package lora
 import (
 	"encoding/json"
 	"errors"
+	"unicode/utf8"
+
 	"github.com/shun-ons/farm-automation/server/internal/domain"
 )
 
@@ -16,6 +18,9 @@ type telemetryPayload struct {
 }
 
 func DecodeTelemetry(payload []byte) (domain.Telemetry, error) {
+	if !utf8.Valid(payload) {
+		return domain.Telemetry{}, errors.New("telemetry must be valid UTF-8")
+	}
 	var t telemetryPayload
 	err := json.Unmarshal(payload, &t)
 	if err != nil {

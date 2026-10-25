@@ -171,11 +171,13 @@ ESP32ボード対応環境と、採用するLoRa・センサー用ライブラ�
 
 ```bash
 cd server
-go mod tidy
-go run ./cmd
+go mod download
+LORA_DEVICE=/dev/ttyUSB0 go run ./cmd
 ```
 
-LoRa受信機のデバイスパスは、使用機器に応じて設定します。
+Linux向けです。LoRa受信機のデバイスパスを `LORA_DEVICE` で指定します。
+UARTの開始設定は9600bps・8N1・フロー制御なしです。実機の設定と合わせてください。
+設定項目、実機なしのテスト、起動と終了の詳細は [Goサーバの手順](server/README.md) を参照してください。
 
 例:
 
