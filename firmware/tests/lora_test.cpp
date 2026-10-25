@@ -88,6 +88,8 @@ size_t HardwareSerial::write(const uint8_t *data, size_t length)
     return short_write ? 0 : length;
 }
 
+int uart_wait_tx_done(int, uint32_t) { return 0; }
+
 void test_read(const std::vector<uint8_t> &bytes, bool expected)
 {
     reply = bytes;

@@ -9,6 +9,9 @@ constexpr char DEVICE_ID[] = "field-node-01";
 constexpr unsigned long SEND_INTERVAL_MS = 10000;
 constexpr uint32_t RESPONSE_TIMEOUT_MS = 5000;
 constexpr unsigned long LORA_CONFIG_BAUD_RATE = 9600;
+constexpr unsigned long LORA_BAUD_RATE = 9600;
+constexpr uint32_t LORA_TX_TIMEOUT_MS = 1000;
+constexpr uint32_t LORA_PARTIAL_TIMEOUT_MS = 2000;
 constexpr uint32_t LORA_CHECK_TIMEOUT_MS = 1000;
 constexpr uint32_t LORA_MODE_SETTLE_MS = 100;
 constexpr uint32_t LORA_AUX_STABLE_MS = 2;
@@ -18,11 +21,10 @@ constexpr uint32_t LORA_RESPONSE_QUIET_MS = 20;
 constexpr uint8_t LORA_FIELD_CONFIG[] = {0x00, 0x01, 0x70, 0x01, 0x00, 0x00};
 // JSON最大199バイトと文字列終端。送信時は終端文字の代わりにLFを付ける。
 constexpr size_t TX_BUFFER_SIZE = 200;
+constexpr size_t RX_BUFFER_SIZE = 200;
 
 constexpr float DUMMY_SOIL_MOISTURE = 35.2f;
 constexpr float DUMMY_TEMPERATURE = 25.0f;
 constexpr float DUMMY_HUMIDITY = 60.0f;
-
-// TODO: 実機設定が確定したら受信バッファ容量と無線設定を追加する。
 
 #endif
