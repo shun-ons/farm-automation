@@ -15,6 +15,15 @@ constexpr float DUMMY_SOIL_MOISTURE = 35.2f;
 constexpr float DUMMY_TEMPERATURE = 25.0f;
 constexpr float DUMMY_HUMIDITY = 60.0f;
 
+constexpr uint8_t SHT40_I2C_ADDRESS = 0x44;
+constexpr uint32_t SHT40_I2C_FREQUENCY = 100000;
+constexpr uint16_t SHT40_I2C_TIMEOUT_MS = 50;
+constexpr unsigned long SHT40_MEASUREMENT_WAIT_MS = 10;
+constexpr unsigned long SHT40_CHECK_INTERVAL_MS = 2000;
+
+constexpr uint8_t SOIL_ADC_RESOLUTION_BITS = 12;
+constexpr unsigned long SOIL_CHECK_INTERVAL_MS = 2000;
+
 // TODO: 実機設定が確定したら受信バッファ容量と無線設定を追加する。
 
 #endif
