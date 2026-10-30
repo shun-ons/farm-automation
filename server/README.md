@@ -1,6 +1,8 @@
 # Go Telemetryサーバ
 
 Linux / Go 1.25.7以上で動作する。USBシリアルからTelemetryを読み、検証結果をACKで返す。
+ACKの `water_required` は正常なTelemetryの土壌水分電圧が2100mV以上の場合のみtrueとなる。起動処理は3.3V給電用の `domain.SoilDryThreshold3V3` を指定する。5V給電時は `cmd/main.go` の生成引数を `domain.SoilDryThreshold5V`（3100mV）へ変更する。しきい値を環境変数で変更する機能は未実装。
+
 LoRaモジュールのレジスタ設定、M0/M1切替、AUX監視は行わない。
 
 ## 起動
