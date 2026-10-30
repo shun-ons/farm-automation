@@ -7,6 +7,8 @@ constexpr int LORA_M0_PIN = 4;   // XIAO D2
 constexpr int LORA_M1_PIN = 5;   // XIAO D3
 constexpr int LORA_AUX_PIN = 3;  // XIAO D1
 
-// TODO: 実機センサーの配線確定後にGPIO番号を追加する。
+constexpr int SHT40_SDA_PIN = 6;  // XIAO D4
+constexpr int SHT40_SCL_PIN = 7;  // XIAO D5
+constexpr int SOIL_MOISTURE_PIN = 2;  // XIAO D0 / A0
 
 #endif

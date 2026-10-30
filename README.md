@@ -119,6 +119,7 @@ farm-sensor-experiment/
 - [Goサーバ ファイル別API仕様](docs/designs/server_file_spec.md)
 - [EV2・R2 シリアル通信の調査メモ](docs/designs/lora_ev2_research.md)
 - [初期実験の通信ルール](docs/designs/communication_rules.md)
+- [畑側ノードの配線・片付け・再接続メモ](docs/designs/field_node_wiring.md)
 
 ### 開発ルール
 
