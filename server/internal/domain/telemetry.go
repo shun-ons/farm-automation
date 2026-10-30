@@ -32,8 +32,14 @@ func (t Telemetry) Validate() error {
 		return errors.New("invalid telemetry type")
 	}
 
-	if t.DeviceID == "" {
-		return errors.New("device ID is required")
+	if len(t.DeviceID) < 1 || len(t.DeviceID) > 32 {
+		return errors.New("device ID must contain 1 to 32 ASCII characters")
+	}
+	for _, c := range t.DeviceID {
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+			(c >= '0' && c <= '9') || c == '-' || c == '_') {
+			return errors.New("device ID must contain only ASCII letters, digits, hyphens, or underscores")
+		}
 	}
 
 	if t.Sequence == 0 {

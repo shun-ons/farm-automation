@@ -93,6 +93,10 @@ func TestDecodeTelemetryInvalidJSON(t *testing.T) {
 	}
 }
 
+func TestDecodeTelemetryInvalidUTF8(t *testing.T) {
+	assertDecodeError(t, []byte("{\"type\":\"telemetry\",\"device_id\":\"\xff\",\"sequence\":1,\"soil_moisture\":0,\"temperature\":0,\"humidity\":0}"))
+}
+
 func TestDecodeTelemetryInvalidNumbers(t *testing.T) {
 	for _, sequence := range []string{"-1", "1.5", "4294967296"} {
 		t.Run("sequence="+sequence, func(t *testing.T) {
