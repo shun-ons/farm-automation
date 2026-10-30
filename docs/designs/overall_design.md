@@ -141,7 +141,7 @@ ESP32                         Server
   "type": "telemetry",
   "device_id": "field-node-01",
   "sequence": 1,
-  "soil_moisture": 35.2,
+  "soil_moisture": 2500,
   "temperature": 27.4,
   "humidity": 68.2
 }
@@ -157,7 +157,8 @@ ESP32                         Server
 {
   "type": "ack",
   "sequence": 1,
-  "status": "ok"
+  "status": "ok",
+  "water_required": true
 }
 ```
 
@@ -168,6 +169,7 @@ ESP32                         Server
   "type": "ack",
   "sequence": 1,
   "status": "ok",
+  "water_required": true,
   "message": "telemetry received"
 }
 ```
@@ -183,6 +185,7 @@ ESP32                         Server
   "type": "ack",
   "sequence": 1,
   "status": "error",
+  "water_required": false,
   "message": "invalid payload"
 }
 ```
@@ -277,13 +280,13 @@ farm-sensor-experiment/
 
 ```text
 ESP32:
-soil=35.2 temp=27.4 humidity=68.2
+soil=2500 temp=27.4 humidity=68.2
 TX sequence=15
 RX sequence=15 status=ok
 
 Server:
 RX device=field-node-01 sequence=15
-soil=35.2 temp=27.4 humidity=68.2
+soil=2500 temp=27.4 humidity=68.2
 TX ACK sequence=15
 ```
 

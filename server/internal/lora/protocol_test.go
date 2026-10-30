@@ -16,7 +16,7 @@ func TestDecodeTelemetryValid(t *testing.T) {
 	}{
 		{"typical values", domain.Telemetry{
 			Type: "telemetry", DeviceID: "field-node-01", Sequence: 15,
-			SoilMoisture: 35.2, Temperature: 27.4, Humidity: 68.2,
+			SoilMoisture: 2500, Temperature: 27.4, Humidity: 68.2,
 		}},
 		{"explicit zero values", domain.Telemetry{Type: "telemetry", DeviceID: "field-node-01"}},
 		{"maximum sequence", domain.Telemetry{
@@ -53,7 +53,7 @@ func TestDecodeTelemetryInvalidFields(t *testing.T) {
 		{"type", 123},
 		{"device_id", true},
 		{"sequence", "1"},
-		{"soil_moisture", "35.2"},
+		{"soil_moisture", "2500"},
 		{"temperature", false},
 		{"humidity", []any{}},
 	}
@@ -62,7 +62,7 @@ func TestDecodeTelemetryInvalidFields(t *testing.T) {
 			t.Run(field.name+"/"+condition, func(t *testing.T) {
 				values := map[string]any{
 					"type": "telemetry", "device_id": "field-node-01", "sequence": 1,
-					"soil_moisture": 35.2, "temperature": 27.4, "humidity": 68.2,
+					"soil_moisture": 2500, "temperature": 27.4, "humidity": 68.2,
 				}
 				switch condition {
 				case "missing":
@@ -96,11 +96,11 @@ func TestDecodeTelemetryInvalidJSON(t *testing.T) {
 func TestDecodeTelemetryInvalidNumbers(t *testing.T) {
 	for _, sequence := range []string{"-1", "1.5", "4294967296"} {
 		t.Run("sequence="+sequence, func(t *testing.T) {
-			assertDecodeError(t, []byte(`{"type":"telemetry","device_id":"field-node-01","sequence":`+sequence+`,"soil_moisture":35.2,"temperature":27.4,"humidity":68.2}`))
+			assertDecodeError(t, []byte(`{"type":"telemetry","device_id":"field-node-01","sequence":`+sequence+`,"soil_moisture":2500,"temperature":27.4,"humidity":68.2}`))
 		})
 	}
 	t.Run("float overflow", func(t *testing.T) {
-		assertDecodeError(t, []byte(`{"type":"telemetry","device_id":"field-node-01","sequence":1,"soil_moisture":35.2,"temperature":1e400,"humidity":68.2}`))
+		assertDecodeError(t, []byte(`{"type":"telemetry","device_id":"field-node-01","sequence":1,"soil_moisture":2500,"temperature":1e400,"humidity":68.2}`))
 	})
 }
 
@@ -124,27 +124,32 @@ func TestEncodeResponseValid(t *testing.T) {
 		{
 			name: "ok without message",
 			resp: domain.Response{Type: "ack", Sequence: 1, Status: "ok"},
-			want: `{"type":"ack","sequence":1,"status":"ok"}`,
+			want: `{"type":"ack","sequence":1,"status":"ok","water_required":false}`,
+		},
+		{
+			name: "dry requests watering",
+			resp: domain.Response{Type: "ack", Sequence: 1, Status: "ok", WaterRequired: true},
+			want: `{"type":"ack","sequence":1,"status":"ok","water_required":true}`,
 		},
 		{
 			name: "error without message",
 			resp: domain.Response{Type: "ack", Sequence: 15, Status: "error"},
-			want: `{"type":"ack","sequence":15,"status":"error"}`,
+			want: `{"type":"ack","sequence":15,"status":"error","water_required":false}`,
 		},
 		{
 			name: "ok with message",
 			resp: domain.Response{Type: "ack", Sequence: 42, Status: "ok", Message: "telemetry received"},
-			want: `{"type":"ack","sequence":42,"status":"ok","message":"telemetry received"}`,
+			want: `{"type":"ack","sequence":42,"status":"ok","message":"telemetry received","water_required":false}`,
 		},
 		{
 			name: "error with message",
 			resp: domain.Response{Type: "ack", Sequence: 15, Status: "error", Message: "invalid telemetry"},
-			want: `{"type":"ack","sequence":15,"status":"error","message":"invalid telemetry"}`,
+			want: `{"type":"ack","sequence":15,"status":"error","message":"invalid telemetry","water_required":false}`,
 		},
 		{
 			name: "maximum sequence and escaped message",
 			resp: domain.Response{Type: "ack", Sequence: 4294967295, Status: "ok", Message: "受信\n\"確認\""},
-			want: `{"type":"ack","sequence":4294967295,"status":"ok","message":"受信\n\"確認\""}`,
+			want: `{"type":"ack","sequence":4294967295,"status":"ok","message":"受信\n\"確認\"","water_required":false}`,
 		},
 	}
 	for _, tt := range tests {
@@ -173,6 +178,7 @@ func TestEncodeResponseInvalid(t *testing.T) {
 		name   string
 		modify func(*domain.Response)
 	}{
+		{"error requiring water", func(r *domain.Response) { r.Status = "error"; r.WaterRequired = true }},
 		{"empty type", func(r *domain.Response) { r.Type = "" }},
 		{"wrong type", func(r *domain.Response) { r.Type = "telemetry" }},
 		{"zero sequence", func(r *domain.Response) { r.Sequence = 0 }},

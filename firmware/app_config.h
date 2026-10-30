@@ -8,7 +8,7 @@ constexpr char DEVICE_ID[] = "field-node-01";
 constexpr unsigned long SEND_INTERVAL_MS = 10000;
 constexpr uint32_t RESPONSE_TIMEOUT_MS = 5000;
 
-constexpr float DUMMY_SOIL_MOISTURE = 35.2f;
+constexpr float DUMMY_SOIL_MOISTURE = 2500.0f;
 constexpr float DUMMY_TEMPERATURE = 25.0f;
 constexpr float DUMMY_HUMIDITY = 60.0f;
 

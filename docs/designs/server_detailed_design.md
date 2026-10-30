@@ -115,6 +115,7 @@ type Response struct {
     Type     string `json:"type"`
     Sequence uint32 `json:"sequence"`
     Status   string `json:"status"`
+    WaterRequired bool `json:"water_required"`
     Message  string `json:"message,omitempty"`
 }
 ```
@@ -201,6 +202,7 @@ func EncodeResponse(resp domain.Response) ([]byte, error)
   "type": "ack",
   "sequence": 15,
   "status": "ok",
+  "water_required": true,
   "message": "telemetry received"
 }
 ```
@@ -256,13 +258,8 @@ telemetry
 
 ### soil_moisture
 
-想定値:
-
-```text
-0 ～ 100
-```
-
-範囲外ならerror。
+土壌水分センサーの出力電圧[mV]。0以上の有限値を受け付ける（例: 2500）。
+負値・NaN・無限大はerror。電圧上限はセンサー仕様確定後に定める。%への換算は行わない。
 
 ### humidity
 
@@ -294,7 +291,8 @@ telemetry
 {
   "type": "ack",
   "sequence": 15,
-  "status": "ok"
+  "status": "ok",
+  "water_required": true
 }
 ```
 
@@ -305,6 +303,7 @@ telemetry
   "type": "ack",
   "sequence": 15,
   "status": "error",
+  "water_required": false,
   "message": "invalid telemetry"
 }
 ```
@@ -336,7 +335,7 @@ HandlePayload: DecodeTelemetry → Validate → ACK生成 → Send(ctx, ack)
 
 ```text
 2026/10/03 14:00:01 RX device=field-node-01 sequence=15
-2026/10/03 14:00:01 soil=35.2 temperature=27.4 humidity=68.2
+2026/10/03 14:00:01 soil=2500 temperature=27.4 humidity=68.2
 2026/10/03 14:00:01 TX ACK sequence=15 status=ok
 ```
 
@@ -463,3 +462,5 @@ ESP32側でも対応するACKが受信できていること。
 - 通知機能
 
 これらは双方向LoRa通信の安定性を確認した後に追加する。
+
+土壌水分によるACK: `NewTelemetryService` の第3引数に乾燥しきい値[mV]を明示する。公式初期値は3.3V給電で2100、5V給電で3100。正常なTelemetryで土壌水分電圧がしきい値以上の場合のみ `water_required: true`。それ以外はfalseを省略せず返す。不正なしきい値（0以下・NaN・無限大）は生成時に拒否する。詳細は[通信ルール](communication_rules.md)を参照。

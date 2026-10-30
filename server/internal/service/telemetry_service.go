@@ -5,17 +5,19 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 
 	"github.com/shun-ons/farm-automation/server/internal/domain"
 	"github.com/shun-ons/farm-automation/server/internal/lora"
 )
 
 type TelemetryService struct {
-	client lora.Client
-	logger *slog.Logger
+	client         lora.Client
+	logger         *slog.Logger
+	dryThresholdMV float64
 }
 
-func NewTelemetryService(client lora.Client, logger *slog.Logger) (*TelemetryService, error) {
+func NewTelemetryService(client lora.Client, logger *slog.Logger, dryThresholdMV float64) (*TelemetryService, error) {
 	if client == nil {
 		return nil, errors.New("client is required")
 	}
@@ -23,9 +25,14 @@ func NewTelemetryService(client lora.Client, logger *slog.Logger) (*TelemetrySer
 		return nil, errors.New("logger is required")
 	}
 
+	if dryThresholdMV <= 0 || math.IsNaN(dryThresholdMV) || math.IsInf(dryThresholdMV, 0) {
+		return nil, errors.New("soil dry threshold must be a positive finite value in mV")
+	}
+
 	return &TelemetryService{
-		client: client,
-		logger: logger,
+		client:         client,
+		logger:         logger,
+		dryThresholdMV: dryThresholdMV,
 	}, nil
 }
 
@@ -47,9 +54,10 @@ func (s *TelemetryService) HandlePayload(ctx context.Context, payload []byte) er
 	}
 
 	response := domain.Response{
-		Type:     "ack",
-		Sequence: telemetry.Sequence,
-		Status:   "ok",
+		Type:          "ack",
+		Sequence:      telemetry.Sequence,
+		Status:        "ok",
+		WaterRequired: validationErr == nil && telemetry.SoilMoisture >= s.dryThresholdMV,
 	}
 	if validationErr != nil {
 		response.Status = "error"
@@ -67,7 +75,7 @@ func (s *TelemetryService) HandlePayload(ctx context.Context, payload []byte) er
 		return err
 	}
 
-	s.logger.Info("sent ACK", "sequence", response.Sequence, "status", response.Status)
+	s.logger.Info("sent ACK", "sequence", response.Sequence, "status", response.Status, "water_required", response.WaterRequired)
 	return validationErr
 }
 

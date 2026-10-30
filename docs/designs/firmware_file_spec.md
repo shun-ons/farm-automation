@@ -46,9 +46,12 @@ struct telemetry_t {
 struct server_response_t {
     uint32_t sequence;
     bool success;
+    bool water_required;
     char message[64];
 };
 ```
+
+`server_response_t::water_required` はJSONの同名フラグを表し、初期値はfalseとする。ACK受信処理と実際の水やり制御は未実装。
 
 `server_response_t::success` はJSONの `status == "ok"` を表す。`message` が省略された場合は空文字とする。固定長文字列は末尾を必ず `\0` にする。
 
@@ -64,9 +67,9 @@ bool sensors_read(float *soil_moisture, float *temperature, float *humidity);
 | 関数 | 引数 | 戻り値 | 失敗条件と副作用 |
 |---|---|---|---|
 | `sensors_init` | なし | 初期化成功なら `true` | センサーの通信・設定に失敗したら `false`。失敗理由をシリアルログに残す。 |
-| `sensors_read` | 3つの非null出力ポインタ。順に土壌水分率、温度℃、相対湿度% | すべて取得できたら `true` | 未初期化、null引数、読取失敗で `false`。失敗時の出力値は使用しない。 |
+| `sensors_read` | 3つの非null出力ポインタ。順に土壌水分センサー出力電圧[mV]、温度℃、相対湿度% | すべて取得できたら `true` | 未初期化、null引数、読取失敗で `false`。失敗時の出力値は使用しない。 |
 
-土壌水分率と湿度は0～100、温度は℃で扱う。実機センサーが未確定の間は、[マイコン詳細設計](mcu_detailed_design.md)にあるように一部の値を固定値としてよい。固定値を使う場合はログで識別できるようにする。
+土壌水分はセンサー出力電圧[mV]（0以上の有限値）、湿度は0～100%、温度は℃で扱う。実機センサーが未確定の間は、[マイコン詳細設計](mcu_detailed_design.md)にあるように一部の値を固定値としてよい。固定値を使う場合はログで識別できるようにする。
 
 ## 7. `firmware/protocol.h` / `protocol.cpp`
 
@@ -80,7 +83,7 @@ bool protocol_decode_response(
 | 関数 | 引数 | 戻り値 | 失敗条件と副作用 |
 |---|---|---|---|
 | `protocol_encode_telemetry` | 入力構造体、出力バッファ、総容量 | JSONを完全に書けたら `true` | null引数、容量不足、JSON生成失敗で `false`。成功時は `type=telemetry`、`DEVICE_ID`、計測値を含むJSONを出力し、末尾を `\0` にする。 |
-| `protocol_decode_response` | `\0` 終端された受信JSON、出力構造体 | 有効なACKなら `true` | 不正JSON、`type != "ack"`、`sequence` 欠落または0、`status` が `ok` / `error` 以外、長すぎる `message`、null引数で `false`。成功時に番号、成否、メッセージを設定する。 |
+| `protocol_decode_response` | `\0` 終端された受信JSON、出力構造体 | 有効なACKなら `true` | 不正JSON、`type != "ack"`、`sequence` 欠落または0、`status` が `ok` / `error` 以外、長すぎる `message`、null引数で `false`。`water_required` の欠落・boolean以外、またはerrorとtrueの組み合わせも拒否する。成功時に番号、成否、水やり要求、メッセージを設定する。 |
 
 ACK解析は `sequence` の一致判定を行わない。一致判定は `firmware.ino` が送信番号と比較する。`status=error` は解析自体には成功し、`success=false` とする。受信バイト列の末尾に `\0` を加える責任は呼び出し側にある。
 

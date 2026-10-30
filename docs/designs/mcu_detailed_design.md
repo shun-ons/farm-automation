@@ -131,6 +131,7 @@ struct telemetry_t {
 struct server_response_t {
     uint32_t sequence;
     bool success;
+    bool water_required;
     char message[64];
 };
 ```
@@ -188,7 +189,7 @@ bool protocol_encode_telemetry(
   "type": "telemetry",
   "device_id": "field-node-01",
   "sequence": 15,
-  "soil_moisture": 35.2,
+  "soil_moisture": 2500,
   "temperature": 27.4,
   "humidity": 68.2
 }
@@ -209,7 +210,8 @@ bool protocol_decode_response(
 {
   "type": "ack",
   "sequence": 15,
-  "status": "ok"
+  "status": "ok",
+  "water_required": true
 }
 ```
 
@@ -363,7 +365,7 @@ Arduinoの `Serial.print()` / `Serial.println()` を使用する。`setup()` で
 例:
 
 ```text
-INFO TELEMETRY: soil=35.2 temp=27.4 humidity=68.2
+INFO TELEMETRY: soil=2500 temp=27.4 humidity=68.2
 INFO LORA: TX seq=15
 INFO LORA: RX seq=15 status=ok
 ```
@@ -438,7 +440,7 @@ sequence matched
 例:
 
 ```text
-INFO SENSOR: soil=35.2 temp=27.4 humidity=68.2
+INFO SENSOR: soil=2500 temp=27.4 humidity=68.2
 INFO LORA: TX sequence=21
 INFO LORA: RX sequence=21
 INFO SERVER: status=ok
