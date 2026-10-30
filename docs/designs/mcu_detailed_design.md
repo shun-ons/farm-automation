@@ -236,76 +236,24 @@ int lora_receive(
 );
 ```
 
-上位コードはLoRaモジュールのSPIレジスタ等を直接操作しない。
+今回のEV2はUART接続。上位コードはUARTやM0/M1・AUXを直接操作しない。
 
 ---
 
 ## 8. firmware.ino 処理フロー
 
-擬似コード:
+実装は `firmware/firmware.ino` と `firmware/lora.cpp` を参照する。
 
-```cpp
-bool initialized = false;
-uint32_t sequence = 0;
+1. センサー初期化後、UART設定・製品バージョン・Strict Modeを読み取って検査する。
+2. 設定が一致した場合のみM0/M1をLowにして通常モードへ移り、AUXを確認する。
+3. センサー取得に成功したらsequenceを増やし、JSONを生成する。
+4. JSONにLFを1つ追加してUARTへ送出し、完了を待つ。
+5. その時点から5秒以内に同じ番号のACKを待つ。不正なACKや番号違いでは期限を延長しない。
+6. ok/error/タイムアウトをログに記録し、10秒待って次の計測へ進む。
 
-void setup()
-{
-    Serial.begin(115200);
-    initialized = sensors_init() && lora_init();
-}
-
-void loop()
-{
-    if (!initialized) {
-        Serial.println("ERROR: initialization failed");
-        delay(SEND_INTERVAL_MS);
-        return;
-    }
-
-    telemetry_t telemetry{};
-    telemetry.sequence = ++sequence;
-
-    if (!sensors_read(&telemetry.soil_moisture,
-                      &telemetry.temperature,
-                      &telemetry.humidity)) {
-        Serial.println("ERROR: sensor read failed");
-        delay(SEND_INTERVAL_MS);
-        return;
-    }
-
-    char tx_buffer[256];
-    if (!protocol_encode_telemetry(&telemetry, tx_buffer, sizeof(tx_buffer)) ||
-        !lora_send(reinterpret_cast<const uint8_t *>(tx_buffer), strlen(tx_buffer))) {
-        Serial.println("ERROR: telemetry send failed");
-        delay(SEND_INTERVAL_MS);
-        return;
-    }
-
-    uint8_t rx_buffer[256];
-    int len = lora_receive(rx_buffer, sizeof(rx_buffer) - 1, RESPONSE_TIMEOUT_MS);
-    if (len > 0) {
-        rx_buffer[len] = '\0';
-        server_response_t response{};
-        if (!protocol_decode_response(reinterpret_cast<const char *>(rx_buffer), &response)) {
-            Serial.println("WARN: invalid ACK");
-        } else if (response.sequence != telemetry.sequence) {
-            Serial.println("WARN: sequence mismatch");
-        } else if (!response.success) {
-            Serial.println("WARN: server returned error");
-        } else {
-            Serial.println("INFO: matching ACK received");
-        }
-    } else if (len == 0) {
-        Serial.println("WARN: response timeout");
-    } else {
-        Serial.println("ERROR: receive failed");
-    }
-
-    delay(SEND_INTERVAL_MS);
-}
-```
-
-上記は処理の概念例。実装時は送受信した `sequence` と `status` をシリアルログへ出力する。
+初期化失敗時は送信を開始しない。設定の自動書き込み・自動再送は行わない。
+受信APIは実容量を受け取り、LF/CRLFを除いたJSONにNULを付加して返す。
+具体的な契約・定数は [ファイル別API仕様](firmware_file_spec.md)、検証は [通常通信の確認手順](lora_communication.md) を参照する。
 
 ---
 
