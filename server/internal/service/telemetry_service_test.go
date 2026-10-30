@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"testing"
 	"time"
 
@@ -34,8 +35,8 @@ func (c *mockClient) Send(_ context.Context, payload []byte) error {
 func (c *mockClient) Close() error { return nil }
 
 func TestRunProcessesPackets(t *testing.T) {
-	valid := `{"type":"telemetry","device_id":"field-node-01","sequence":15,"soil_moisture":35.2,"temperature":27.4,"humidity":68.2}`
-	invalid := `{"type":"telemetry","device_id":"field-node-01","sequence":16,"soil_moisture":101,"temperature":27.4,"humidity":68.2}`
+	valid := `{"type":"telemetry","device_id":"field-node-01","sequence":15,"soil_moisture":2500,"temperature":27.4,"humidity":68.2}`
+	invalid := `{"type":"telemetry","device_id":"field-node-01","sequence":16,"soil_moisture":-1,"temperature":27.4,"humidity":68.2}`
 	for _, tt := range []struct {
 		name     string
 		packets  []string
@@ -61,7 +62,7 @@ func TestRunProcessesPackets(t *testing.T) {
 				received++
 				return []byte(packet), nil
 			}
-			s, err := NewTelemetryService(client, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			s, err := NewTelemetryService(client, slog.New(slog.NewTextHandler(io.Discard, nil)), domain.SoilDryThreshold3V3)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -92,7 +93,7 @@ func TestRunAlreadyCanceled(t *testing.T) {
 		t.Fatal("Receive called with already canceled context")
 		return nil, nil
 	}}
-	s, err := NewTelemetryService(client, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	s, err := NewTelemetryService(client, slog.New(slog.NewTextHandler(io.Discard, nil)), domain.SoilDryThreshold3V3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +111,7 @@ func TestRunCancellationWhileReceiving(t *testing.T) {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}}
-	s, err := NewTelemetryService(client, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	s, err := NewTelemetryService(client, slog.New(slog.NewTextHandler(io.Discard, nil)), domain.SoilDryThreshold3V3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +138,7 @@ func TestRunReceiveError(t *testing.T) {
 	client := &mockClient{receive: func(context.Context) ([]byte, error) {
 		return nil, receiveErr
 	}}
-	s, err := NewTelemetryService(client, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	s, err := NewTelemetryService(client, slog.New(slog.NewTextHandler(io.Discard, nil)), domain.SoilDryThreshold3V3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +164,7 @@ func TestNewTelemetryService(t *testing.T) {
 		{"nil logger", client, nil, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			s, err := NewTelemetryService(tt.client, tt.logger)
+			s, err := NewTelemetryService(tt.client, tt.logger, domain.SoilDryThreshold3V3)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("NewTelemetryService() error = %v, want error = %v", err, tt.wantErr)
 			}
@@ -192,17 +193,17 @@ func TestHandlePayload(t *testing.T) {
 		wantErr bool
 		sendErr error
 	}{
-		{"valid", `{"type":"telemetry","device_id":"field-node-01","sequence":15,"soil_moisture":35.2,"temperature":27.4,"humidity":68.2}`, "ok", false, nil},
-		{"invalid measurement", `{"type":"telemetry","device_id":"field-node-01","sequence":15,"soil_moisture":101,"temperature":27.4,"humidity":68.2}`, "error", true, nil},
-		{"zero sequence", `{"type":"telemetry","device_id":"field-node-01","sequence":0,"soil_moisture":35.2,"temperature":27.4,"humidity":68.2}`, "", true, nil},
+		{"valid", `{"type":"telemetry","device_id":"field-node-01","sequence":15,"soil_moisture":2500,"temperature":27.4,"humidity":68.2}`, "ok", false, nil},
+		{"invalid measurement", `{"type":"telemetry","device_id":"field-node-01","sequence":15,"soil_moisture":-1,"temperature":27.4,"humidity":68.2}`, "error", true, nil},
+		{"zero sequence", `{"type":"telemetry","device_id":"field-node-01","sequence":0,"soil_moisture":2500,"temperature":27.4,"humidity":68.2}`, "", true, nil},
 		{"malformed JSON", `{`, "", true, nil},
 		{"missing field", `{"type":"telemetry","sequence":15}`, "", true, nil},
-		{"send failure", `{"type":"telemetry","device_id":"field-node-01","sequence":15,"soil_moisture":35.2,"temperature":27.4,"humidity":68.2}`, "ok", true, sendErr},
-		{"error ACK send failure", `{"type":"telemetry","device_id":"field-node-01","sequence":15,"soil_moisture":101,"temperature":27.4,"humidity":68.2}`, "error", true, sendErr},
+		{"send failure", `{"type":"telemetry","device_id":"field-node-01","sequence":15,"soil_moisture":2500,"temperature":27.4,"humidity":68.2}`, "ok", true, sendErr},
+		{"error ACK send failure", `{"type":"telemetry","device_id":"field-node-01","sequence":15,"soil_moisture":-1,"temperature":27.4,"humidity":68.2}`, "error", true, sendErr},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			client := &mockClient{sendErr: tt.sendErr}
-			s := &TelemetryService{client: client, logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+			s := &TelemetryService{client: client, logger: slog.New(slog.NewTextHandler(io.Discard, nil)), dryThresholdMV: domain.SoilDryThreshold3V3}
 			err := s.HandlePayload(context.Background(), []byte(tt.payload))
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("HandlePayload() error = %v, want error = %v", err, tt.wantErr)
@@ -227,5 +228,71 @@ func TestHandlePayload(t *testing.T) {
 				t.Fatalf("unexpected ACK: %+v", response)
 			}
 		})
+	}
+}
+
+func TestWaterRequired(t *testing.T) {
+	for _, tt := range []struct {
+		name                                   string
+		threshold, soil, temperature, humidity float64
+		want                                   bool
+		wantError                              bool
+	}{
+		{"3.3V wet", domain.SoilDryThreshold3V3, 1700, 25, 60, false, false},
+		{"3.3V wet boundary", domain.SoilDryThreshold3V3, 1800, 25, 60, false, false},
+		{"3.3V just below dry", domain.SoilDryThreshold3V3, 2099.9, 25, 60, false, false},
+		{"3.3V dry boundary", domain.SoilDryThreshold3V3, 2100, 25, 60, true, false},
+		{"3.3V dry", domain.SoilDryThreshold3V3, 2500, 25, 60, true, false},
+		{"5V wet", domain.SoilDryThreshold5V, 2500, 25, 60, false, false},
+		{"5V moist boundary", domain.SoilDryThreshold5V, 2700, 25, 60, false, false},
+		{"5V just below dry", domain.SoilDryThreshold5V, 3099.9, 25, 60, false, false},
+		{"5V dry boundary", domain.SoilDryThreshold5V, 3100, 25, 60, true, false},
+		{"custom threshold", 2200, 2150, 25, 60, false, false},
+		{"invalid soil", domain.SoilDryThreshold3V3, -1, 25, 60, false, true},
+		{"invalid temperature while dry", domain.SoilDryThreshold3V3, 2500, 71, 60, false, true},
+		{"invalid humidity while dry", domain.SoilDryThreshold3V3, 2500, 25, 101, false, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := &mockClient{}
+			s, err := NewTelemetryService(client, slog.New(slog.NewTextHandler(io.Discard, nil)), tt.threshold)
+			if err != nil {
+				t.Fatal(err)
+			}
+			payload, err := json.Marshal(domain.Telemetry{Type: "telemetry", DeviceID: "field-node-01", Sequence: 1, SoilMoisture: tt.soil, Temperature: tt.temperature, Humidity: tt.humidity})
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Repeated telemetry returns the same decision; actuation deduplication belongs to the receiver.
+			for i := 0; i < 2; i++ {
+				err = s.HandlePayload(context.Background(), payload)
+				if (err != nil) != tt.wantError {
+					t.Fatalf("error = %v, wantError = %v", err, tt.wantError)
+				}
+				if len(client.sent) != i+1 {
+					t.Fatal("missing ACK")
+				}
+				var ack struct {
+					Status        string `json:"status"`
+					WaterRequired *bool  `json:"water_required"`
+				}
+				if err := json.Unmarshal(client.sent[i], &ack); err != nil {
+					t.Fatal(err)
+				}
+				if ack.WaterRequired == nil || *ack.WaterRequired != tt.want {
+					t.Fatalf("unexpected ACK: %s", client.sent[i])
+				}
+				if (ack.Status == "error") != tt.wantError {
+					t.Fatalf("unexpected status: %s", ack.Status)
+				}
+			}
+		})
+	}
+}
+
+func TestInvalidDryThreshold(t *testing.T) {
+	for _, threshold := range []float64{0, -1, math.NaN(), math.Inf(1), math.Inf(-1)} {
+		if _, err := NewTelemetryService(&mockClient{}, slog.New(slog.NewTextHandler(io.Discard, nil)), threshold); err == nil {
+			t.Fatalf("accepted invalid threshold %v", threshold)
+		}
 	}
 }

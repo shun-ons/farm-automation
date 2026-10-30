@@ -74,6 +74,10 @@ func EncodeResponse(resp domain.Response) ([]byte, error) {
 		return nil, errors.New("response status must be 'ok' or 'error'")
 	}
 
+	if resp.Status == "error" && resp.WaterRequired {
+		return nil, errors.New("error response must not require watering")
+	}
+
 	responsePayload, err := json.Marshal(resp)
 	if err != nil {
 		return nil, err

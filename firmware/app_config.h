@@ -23,7 +23,7 @@ constexpr uint8_t LORA_FIELD_CONFIG[] = {0x00, 0x01, 0x70, 0x01, 0x00, 0x00};
 constexpr size_t TX_BUFFER_SIZE = 200;
 constexpr size_t RX_BUFFER_SIZE = 200;
 
-constexpr float DUMMY_SOIL_MOISTURE = 35.2f;
+constexpr float DUMMY_SOIL_MOISTURE = 2500.0f;
 constexpr float DUMMY_TEMPERATURE = 25.0f;
 constexpr float DUMMY_HUMIDITY = 60.0f;
 

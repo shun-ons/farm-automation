@@ -15,7 +15,7 @@ func TestTelemetryValidateValid(t *testing.T) {
 			name: "typical values",
 			telemetry: Telemetry{
 				Type: "telemetry", DeviceID: "field-node-01", Sequence: 1,
-				SoilMoisture: 35.2, Temperature: 27.4, Humidity: 68.2,
+				SoilMoisture: 2500, Temperature: 27.4, Humidity: 68.2,
 			},
 		},
 		{
@@ -29,7 +29,7 @@ func TestTelemetryValidateValid(t *testing.T) {
 			name: "upper boundaries",
 			telemetry: Telemetry{
 				Type: "telemetry", DeviceID: "field-node-01", Sequence: math.MaxUint32,
-				SoilMoisture: 100, Temperature: 70, Humidity: 100,
+				SoilMoisture: math.MaxFloat64, Temperature: 70, Humidity: 100,
 			},
 		},
 	}
@@ -86,7 +86,7 @@ func TestTelemetryValidateInvalidMeasurements(t *testing.T) {
 		upper float64
 		set   func(*Telemetry, float64)
 	}{
-		{"soil moisture", 0, 100, func(v *Telemetry, value float64) { v.SoilMoisture = value }},
+		{"soil moisture voltage (mV)", 0, math.MaxFloat64, func(v *Telemetry, value float64) { v.SoilMoisture = value }},
 		{"temperature", -30, 70, func(v *Telemetry, value float64) { v.Temperature = value }},
 		{"humidity", 0, 100, func(v *Telemetry, value float64) { v.Humidity = value }},
 	}
@@ -123,7 +123,7 @@ func validTelemetry() Telemetry {
 		Type:         "telemetry",
 		DeviceID:     "field-node-01",
 		Sequence:     1,
-		SoilMoisture: 35.2,
+		SoilMoisture: 2500,
 		Temperature:  27.4,
 		Humidity:     68.2,
 	}

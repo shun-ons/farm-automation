@@ -35,19 +35,24 @@ ESP32から以下のようなTelemetryを送信します。
   "type": "telemetry",
   "device_id": "field-node-01",
   "sequence": 1,
-  "soil_moisture": 35.2,
+  "soil_moisture": 2500,
   "temperature": 27.4,
   "humidity": 68.2
 }
 ```
 
-サーバは受信後、ACKを返します。
+`soil_moisture` は土壌水分センサーの出力電圧[mV]です（0以上の有限値）。
+
+サーバは受信後、ACKを返します。正常な測定値がDRYの場合のみ `water_required` をtrueにします（それ以外・検証エラーはfalse）。
+
+サービス生成時に `NewTelemetryService(client, logger, domain.SoilDryThreshold3V3)` のように乾燥しきい値を指定します。3.3V用は2100mV、5V用の `domain.SoilDryThreshold5V` は3100mVです。給電電圧に合わせて選択し、必要なら独自の正の有限値[mV]を指定できます。起動CLIとポンプ実制御は未実装です。
 
 ```json
 {
   "type": "ack",
   "sequence": 1,
-  "status": "ok"
+  "status": "ok",
+  "water_required": true
 }
 ```
 
@@ -154,7 +159,7 @@ RX sequence=15 status=ok
 
 Server:
 RX device=field-node-01 sequence=15
-soil=35.2 temp=27.4 humidity=68.2
+soil=2500 temp=27.4 humidity=68.2
 TX ACK sequence=15
 ```
 

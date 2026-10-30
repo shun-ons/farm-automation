@@ -24,6 +24,8 @@ static_assert(std::is_same<decltype(telemetry_t::humidity), float>::value,
               "Humidity must be float");
 static_assert(std::is_same<decltype(server_response_t::sequence), uint32_t>::value,
               "Response sequence must be uint32_t");
+static_assert(std::is_same<decltype(server_response_t::water_required), bool>::value,
+              "Water required must be bool");
 static_assert(std::is_same<decltype(server_response_t::success), bool>::value,
               "Response success must be bool");
 static_assert(std::is_same<decltype(server_response_t::message), char[64]>::value,
@@ -64,6 +66,7 @@ void test_server_response_zero_initialization()
     server_response_t response{};
 
     test_check(response.sequence == 0, "Response sequence must start at zero");
+    test_check(!response.water_required, "Watering must default to false");
     test_check(!response.success, "Response success must start as false");
     for (char character : response.message) {
         test_check(character == '\0', "Response message must be zero initialized");
