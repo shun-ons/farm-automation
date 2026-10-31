@@ -1,6 +1,10 @@
 #include "sensors.h"
 
+#include <Arduino.h>
+#include <cmath>
 #include "app_config.h"
+#include "pins.h"
+#include "sht40.h"
 
 namespace {
 bool is_initialized = false;
@@ -8,9 +12,12 @@ bool is_initialized = false;
 
 bool sensors_init()
 {
-    // TODO: センサーの型番と配線が確定したら実機の初期化・読取へ置き換える。
-    is_initialized = true;
-    return true;
+    is_initialized = false;
+    pinMode(SOIL_MOISTURE_PIN, INPUT);
+    analogReadResolution(SOIL_ADC_RESOLUTION_BITS);
+    analogSetPinAttenuation(SOIL_MOISTURE_PIN, ADC_11db);
+    is_initialized = sht40_init();
+    return is_initialized;
 }
 
 bool sensors_read(float *soil_moisture, float *temperature, float *humidity)
@@ -20,8 +27,20 @@ bool sensors_read(float *soil_moisture, float *temperature, float *humidity)
         return false;
     }
 
-    *soil_moisture = DUMMY_SOIL_MOISTURE;
-    *temperature = DUMMY_TEMPERATURE;
-    *humidity = DUMMY_HUMIDITY;
+    float measured_temperature;
+    float measured_humidity;
+    if (!sht40_read(&measured_temperature, &measured_humidity) ||
+        !std::isfinite(measured_temperature) || !std::isfinite(measured_humidity) ||
+        measured_temperature < -30.0f || measured_temperature > 70.0f ||
+        measured_humidity < 0.0f || measured_humidity > 100.0f) {
+        return false;
+    }
+    const uint32_t measured_millivolts = analogReadMilliVolts(SOIL_MOISTURE_PIN);
+    if (measured_millivolts > SOIL_MAX_MILLIVOLTS) {
+        return false;
+    }
+    *soil_moisture = static_cast<float>(measured_millivolts);
+    *temperature = measured_temperature;
+    *humidity = measured_humidity;
     return true;
 }

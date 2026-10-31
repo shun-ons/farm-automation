@@ -44,7 +44,7 @@ void TestSerial::println(uint32_t n) { print(n); logs += '\n'; }
 bool sensors_init() { return sensor_ok; }
 bool sensors_read(float *soil, float *temp, float *humidity)
 {
-    *soil = 35.2f; *temp = 25; *humidity = 60; return sensor_ok;
+    *soil = 1998.0f; *temp = 25; *humidity = 60; return sensor_ok;
 }
 bool lora_init() { return radio_ok; }
 bool lora_send(const uint8_t *, size_t)
@@ -74,7 +74,16 @@ bool protocol_decode_response(const char *payload, server_response_t *response)
 {
     if (std::strcmp(payload, "invalid") == 0) { return false; }
     response->sequence = std::strcmp(payload, "wrong") == 0 ? 2 : 1;
-    response->success = std::strcmp(payload, "error") != 0;
+    response->success = std::strcmp(payload, "error") != 0 &&
+                        std::strcmp(payload, "error_message") != 0;
+    response->has_water_required = std::strcmp(payload, "water_true") == 0 ||
+                                   std::strcmp(payload, "water_false") == 0;
+    response->water_required = std::strcmp(payload, "water_true") == 0;
+    if (std::strcmp(payload, "message") == 0) {
+        std::strcpy(response->message, "Water Required");
+    } else if (std::strcmp(payload, "error_message") == 0) {
+        std::strcpy(response->message, "invalid telemetry");
+    }
     return true;
 }
 bool protocol_encode_telemetry(const telemetry_t *, char *buffer, size_t capacity)
@@ -89,6 +98,26 @@ int main()
     firmware_wait_response(1);
     check(now == 400 && receives == 4 && logs.find("status=ok") != std::string::npos &&
           logs.find("ack_timeout") == std::string::npos, "Ignore invalid/mismatched frames");
+    check(logs.find("status=ok\n") != std::string::npos &&
+          logs.find(" message=") == std::string::npos, "Missing message keeps existing log");
+    check(logs.find("water_required=") == std::string::npos,
+          "Missing water decision must not be displayed as false");
+    prepare({{100, "water_false", 1}});
+    firmware_wait_response(1);
+    check(logs.find("status=ok water_required=false\n") != std::string::npos,
+          "Display false water decision without a message");
+    prepare({{100, "water_true", 1}});
+    firmware_wait_response(1);
+    check(logs.find("status=ok water_required=true\n") != std::string::npos,
+          "Display true water decision without a message");
+    prepare({{100, "message", 1}});
+    firmware_wait_response(1);
+    check(logs.find("event=ack sequence=1 status=ok message=Water Required\n") !=
+          std::string::npos && receives == 1, "Display ACK message with its sequence/status");
+    prepare({{100, "error_message", 1}});
+    firmware_wait_response(1);
+    check(logs.find("status=error message=invalid telemetry\n") != std::string::npos &&
+          receives == 1, "Display error ACK message without retry");
     prepare({{100, "error", 1}, {200, "ok", 1}});
     firmware_wait_response(1);
     check(now - receive_start == 100 && receives == 1 &&

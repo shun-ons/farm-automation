@@ -2,7 +2,7 @@
 
 対象: XIAO ESP32-C3、Cytron MAKER-SOIL-MOISTURE（秋月130178）。
 SHT40I確認と同じセンサー単体確認作業の一部として使用する。
-`firmware.ino`と`sensors.cpp`のダミー値は変更しない。
+本体の実測送信とは独立して、ADCの出力だけを確認する。
 このスケッチはSHT40IやLoRaを制御しない。
 
 ## 配線

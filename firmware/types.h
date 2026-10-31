@@ -13,8 +13,9 @@ struct telemetry_t {
 struct server_response_t {
     uint32_t sequence;
     bool success;
-    bool water_required;
     char message[64];
+    bool has_water_required;
+    bool water_required;
 };
 
 #endif

@@ -68,6 +68,8 @@ void test_server_response_zero_initialization()
     test_check(response.sequence == 0, "Response sequence must start at zero");
     test_check(!response.water_required, "Watering must default to false");
     test_check(!response.success, "Response success must start as false");
+    test_check(!response.has_water_required && !response.water_required,
+               "Water decision must initially be absent");
     for (char character : response.message) {
         test_check(character == '\0', "Response message must be zero initialized");
     }

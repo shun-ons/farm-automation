@@ -1,65 +1,107 @@
 #include <cstdio>
 #include <cstdlib>
-
+#include <cmath>
+#include <limits>
+#include "Arduino.h"
 #include "app_config.h"
+#include "pins.h"
 #include "sensors.h"
 
-void test_check(bool condition, const char *message)
+namespace {
+bool init_ok = true;
+bool read_ok = true;
+float measured_temperature = 25.47f;
+float measured_humidity = 39.81f;
+uint32_t measured_millivolts = 1998;
+int adc_reads = 0;
+void check(bool condition, const char *message)
 {
     if (!condition) {
         std::fprintf(stderr, "FAIL: %s\n", message);
         std::exit(EXIT_FAILURE);
     }
 }
-
-void test_sensors_read_before_initialization()
+void expect_failure()
 {
-    float soil_moisture = -1.0f;
-    float temperature = -1.0f;
-    float humidity = -1.0f;
-
-    test_check(!sensors_read(&soil_moisture, &temperature, &humidity),
-               "Reading before initialization must fail");
-    test_check(soil_moisture == -1.0f && temperature == -1.0f && humidity == -1.0f,
-               "Failed reads must not modify outputs");
+    float soil = -1, temperature = -2, humidity = -3;
+    check(!sensors_read(&soil, &temperature, &humidity), "Read must fail");
+    check(soil == -1 && temperature == -2 && humidity == -3,
+          "Failed read must preserve all outputs");
+}
+void expect_sample()
+{
+    float soil = -1, temperature = -2, humidity = -3;
+    check(sensors_read(&soil, &temperature, &humidity), "Real sample must succeed");
+    check(soil == measured_millivolts && temperature == measured_temperature &&
+          humidity == measured_humidity, "Sample must contain measured values");
+}
 }
 
-void test_sensors_read_null_output()
+void pinMode(int pin, int mode)
 {
-    for (int null_index = 0; null_index < 3; ++null_index) {
-        float values[] = {-1.0f, -1.0f, -1.0f};
-        float *outputs[] = {&values[0], &values[1], &values[2]};
-        outputs[null_index] = nullptr;
-
-        test_check(!sensors_read(outputs[0], outputs[1], outputs[2]),
-                   "Each null output must be rejected");
-        test_check(values[0] == -1.0f && values[1] == -1.0f && values[2] == -1.0f,
-                   "Null argument failures must not partially write outputs");
-    }
-    test_check(!sensors_read(nullptr, nullptr, nullptr), "All null outputs must fail");
+    check(pin == SOIL_MOISTURE_PIN && mode == INPUT, "Soil input pin");
 }
-
-void test_sensors_read_dummy_values()
+void analogReadResolution(int bits) { check(bits == 12, "ADC resolution"); }
+void analogSetPinAttenuation(int pin, int attenuation)
 {
-    float soil_moisture = 0.0f;
-    float temperature = 0.0f;
-    float humidity = 0.0f;
-
-    test_check(sensors_read(&soil_moisture, &temperature, &humidity),
-               "Initialized reads must succeed");
-    test_check(soil_moisture == DUMMY_SOIL_MOISTURE, "Soil moisture must match config");
-    test_check(temperature == DUMMY_TEMPERATURE, "Temperature must match config");
-    test_check(humidity == DUMMY_HUMIDITY, "Humidity must match config");
+    check(pin == SOIL_MOISTURE_PIN && attenuation == ADC_11db, "ADC attenuation");
+}
+uint32_t analogReadMilliVolts(int pin)
+{
+    check(pin == SOIL_MOISTURE_PIN, "ADC measurement pin");
+    ++adc_reads;
+    return measured_millivolts;
+}
+bool sht40_init() { return init_ok; }
+bool sht40_read(float *temperature, float *humidity)
+{
+    *temperature = measured_temperature;
+    *humidity = measured_humidity;
+    return read_ok;
 }
 
 int main()
 {
-    test_sensors_read_before_initialization();
-    test_check(sensors_init(), "Dummy initialization must succeed");
-    test_sensors_read_null_output();
-    test_sensors_read_dummy_values();
-    test_check(sensors_init(), "Repeated initialization must succeed");
-    test_sensors_read_dummy_values();
-    std::puts("PASS: sensor initialization, invalid arguments, and dummy values");
-    return 0;
+    expect_failure();
+    init_ok = false;
+    check(!sensors_init(), "Missing SHT40 must fail initialization");
+    expect_failure();
+    init_ok = true;
+    check(sensors_init(), "Initialization must recover");
+    for (int index = 0; index < 3; ++index) {
+        float values[] = {-1, -2, -3};
+        float *outputs[] = {&values[0], &values[1], &values[2]};
+        outputs[index] = nullptr;
+        check(!sensors_read(outputs[0], outputs[1], outputs[2]), "Null must fail");
+        check(values[0] == -1 && values[1] == -2 && values[2] == -3,
+              "Null must preserve outputs");
+    }
+    check(adc_reads == 0, "Invalid initialization/arguments must not read ADC");
+    expect_sample();
+    measured_millivolts = 1598;
+    measured_temperature = 26.1f;
+    measured_humidity = 41.2f;
+    expect_sample();
+    read_ok = false;
+    const int previous_reads = adc_reads;
+    expect_failure();
+    check(adc_reads == previous_reads, "I2C failure must skip ADC and send no sample");
+    read_ok = true;
+    measured_millivolts = 3301;
+    expect_failure();
+    measured_millivolts = 1998;
+    const float invalid[] = {-31, 71, std::numeric_limits<float>::quiet_NaN()};
+    for (float value : invalid) {
+        measured_temperature = value;
+        expect_failure();
+    }
+    measured_temperature = 25;
+    measured_humidity = 101;
+    expect_failure();
+    measured_humidity = 40;
+    expect_sample();
+    init_ok = false;
+    check(!sensors_init(), "Failed reinitialization must clear ready state");
+    expect_failure();
+    std::puts("PASS: real samples, ADC setup, I2C failure, bounds and output preservation");
 }

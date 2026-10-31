@@ -46,12 +46,13 @@ struct telemetry_t {
 struct server_response_t {
     uint32_t sequence;
     bool success;
-    bool water_required;
     char message[64];
+    bool has_water_required;
+    bool water_required;
 };
 ```
 
-`server_response_t::water_required` はJSONの同名フラグを表し、初期値はfalseとする。ACK受信処理と実際の水やり制御は未実装。
+`server_response_t::water_required` はJSONの同名フラグを表す。`has_water_required`で項目の省略とfalseを区別する。ACK受信・表示は実装済み。実際の水やり制御は未実装。
 
 `server_response_t::success` はJSONの `status == "ok"` を表す。`message` が省略された場合は空文字とする。固定長文字列は末尾を必ず `\0` にする。
 
@@ -67,9 +68,9 @@ bool sensors_read(float *soil_moisture, float *temperature, float *humidity);
 | 関数 | 引数 | 戻り値 | 失敗条件と副作用 |
 |---|---|---|---|
 | `sensors_init` | なし | 初期化成功なら `true` | センサーの通信・設定に失敗したら `false`。失敗理由をシリアルログに残す。 |
-| `sensors_read` | 3つの非null出力ポインタ。順に土壌水分センサー出力電圧[mV]、温度℃、相対湿度% | すべて取得できたら `true` | 未初期化、null引数、読取失敗で `false`。失敗時の出力値は使用しない。 |
+| `sensors_read` | 3つの非null出力ポインタ。順に土壌電圧mV、温度℃、相対湿度%RH | すべて取得できたら `true` | 未初期化、null引数、読取失敗で `false`。失敗時の出力値は使用しない。 |
 
-土壌水分はセンサー出力電圧[mV]（0以上の有限値）、湿度は0～100%、温度は℃で扱う。実機センサーが未確定の間は、[マイコン詳細設計](mcu_detailed_design.md)にあるように一部の値を固定値としてよい。固定値を使う場合はログで識別できるようにする。
+今回の実験では既存の`soil_moisture`フィールドにADCのmV値、温湿度はSHT40IのCRC検証済み実測値を使う。全項目が正常な場合だけ出力を書き換える。失敗周期は送信せず10秒待機する。土壌の含水率への換算は行わない。
 
 ## 7. `firmware/protocol.h` / `protocol.cpp`
 
@@ -117,12 +118,12 @@ SHT40I単体の確認では`firmware/sht40.h` / `sht40.cpp`を使用する。
 `bool sht40_read(float *temperature, float *humidity)`は℃と%RHを取得し、
 未初期化・null・I2C失敗・CRC不一致ではfalseを返し両出力を保持する。
 GPIOは`pins.h`、通信設定と確認周期は`app_config.h`へ定義する。
-本体の`sensors_read`への統合はまだ行わない。
+本体の`sensors_read`でもこのAPIを使用する。
 手順・制限は[SHT40Iの確認手順](sht40_hardware_check.md)を参照する。
 
 土壌水分センサー単体の確認は`firmware/tests/soil_hardware_check/`を使用する。
 `SOIL_MOISTURE_PIN`で指定したADC入力の生値とmVを表示し、パーセント換算は行わない。
-取得・表示は標準ADC APIを使用する。本体への統合は未実施。
+取得・表示は標準ADC APIを使用する。本体では`analogReadMilliVolts`の値を送信する。
 手順・測定範囲の制限は[土壌水分センサーの確認手順](soil_hardware_check.md)を参照する。
 
 - ESP32、LoRaモジュール、センサーの型番と配線
