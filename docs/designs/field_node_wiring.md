@@ -110,12 +110,13 @@ USBを抜いても書き込んだスケッチは残るが、Gitのブランチ�
 |---|---|---|
 | 温湿度 | `firmware/tests/sht40_check/sht40_check.ino` | `component=sht40 mode=real temperature=... humidity=...` |
 | 土壌電圧 | `firmware/tests/soil_hardware_check/soil_hardware_check.ino` | `component=soil mode=real event=sample raw=... millivolts=...` |
-| EV2設定読出し | `firmware/tests/lora_hardware_check/lora_hardware_check.ino` | PR #22の実装。現在のmainには未収録 |
-| LoRa送信・ACK待機 | `firmware/firmware.ino`（PR #22の実装） | センサー値はダミー。実測値との統合は未実施 |
+| EV2設定読出し | `firmware/tests/lora_hardware_check/lora_hardware_check.ino` | LoRa設定を読み出す単体確認用 |
+| LoRa送信・ACK待機 | `firmware/firmware.ino` | 温湿度・土壌電圧の実測値を送信しACKを待つ |
 
 本メモ作成時のmainは`8f5322d`（PR #23）。LoRaの配線はPR #22の
 `feature/lora-check`の`pins.h`と診断手順を参照した。
-現在のmainの`firmware.ino`はダミー値のJSON表示までで、LoRa送信は行わない。
+その後PR #22がマージされ、本体でもLoRa送信を行う。実測取得への更新後は、
+[実測Telemetry実験](real_sensor_telemetry.md)の手順で両側のコードを揃える。
 共有ヘッダー類を参照するシンボリックリンクがあるため、確認スケッチだけを
 別フォルダへコピーせず、リポジトリ内の配置のまま開く。
 LoRa初期設定用の`lora_configure.ino`は通常の復元確認には使用しない。

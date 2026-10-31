@@ -178,6 +178,7 @@ bool protocol_decode_response(const char *payload, server_response_t *response)
     const cJSON *sequence = cJSON_GetObjectItemCaseSensitive(document, "sequence");
     const cJSON *status = cJSON_GetObjectItemCaseSensitive(document, "status");
     const cJSON *message = cJSON_GetObjectItemCaseSensitive(document, "message");
+    const cJSON *water_required = cJSON_GetObjectItemCaseSensitive(document, "water_required");
     bool valid = cJSON_IsObject(document) && cJSON_IsString(type) &&
                  std::strcmp(type->valuestring, "ack") == 0 &&
                  cJSON_IsNumber(sequence) && std::isfinite(sequence->valuedouble) &&
@@ -187,7 +188,8 @@ bool protocol_decode_response(const char *payload, server_response_t *response)
                  (std::strcmp(status->valuestring, "ok") == 0 ||
                   std::strcmp(status->valuestring, "error") == 0) &&
                  (message == nullptr || (cJSON_IsString(message) &&
-                  std::strlen(message->valuestring) < sizeof(response->message)));
+                  std::strlen(message->valuestring) < sizeof(response->message))) &&
+                 (water_required == nullptr || cJSON_IsBool(water_required));
     // 同名キーを複数許すと、解析側によって値の解釈が変わるため拒否する。
     for (const cJSON *item = document->child; valid && item != nullptr; item = item->next) {
         for (const cJSON *other = item->next; other != nullptr; other = other->next) {
@@ -201,6 +203,8 @@ bool protocol_decode_response(const char *payload, server_response_t *response)
         server_response_t decoded{};
         decoded.sequence = static_cast<uint32_t>(sequence->valuedouble);
         decoded.success = std::strcmp(status->valuestring, "ok") == 0;
+        decoded.has_water_required = water_required != nullptr;
+        decoded.water_required = cJSON_IsTrue(water_required);
         if (message != nullptr) {
             std::strcpy(decoded.message, message->valuestring);
         }
@@ -222,7 +226,7 @@ bool protocol_encode_telemetry(
     }
     if (!std::isfinite(telemetry->soil_moisture) ||
         !std::isfinite(telemetry->temperature) || !std::isfinite(telemetry->humidity) ||
-        telemetry->soil_moisture < 0.0f || telemetry->soil_moisture > 100.0f ||
+        telemetry->soil_moisture < 0.0f || telemetry->soil_moisture > SOIL_MAX_MILLIVOLTS ||
         telemetry->temperature < -30.0f || telemetry->temperature > 70.0f ||
         telemetry->humidity < 0.0f || telemetry->humidity > 100.0f) {
         return false;

@@ -217,3 +217,5 @@ feature/lora-ack
 ## 現在の目標
 
 **ESP32から送信したセンサーデータをFUTRO上のGoサーバが受信し、そのACKをESP32が正常に受け取れること。**
+
+実測送信の実験手順と相手側mV対応の前提は[実測Telemetry実験](docs/designs/real_sensor_telemetry.md)を参照。

@@ -42,7 +42,16 @@ void firmware_wait_response(uint32_t sequence)
         Serial.print("INFO component=lora event=ack sequence=");
         Serial.print(sequence);
         Serial.print(" status=");
-        Serial.println(response.success ? "ok" : "error");
+        Serial.print(response.success ? "ok" : "error");
+        if (response.has_water_required) {
+            Serial.print(" water_required=");
+            Serial.print(response.water_required ? "true" : "false");
+        }
+        if (response.message[0] != '\0') {
+            Serial.print(" message=");
+            Serial.print(response.message);
+        }
+        Serial.println("");
         return;
     }
     Serial.print("WARN component=lora event=ack_timeout sequence=");
@@ -55,7 +64,7 @@ void setup()
     Serial.println("INFO component=firmware event=startup");
     is_initialized = sensors_init();
     if (!is_initialized) {
-        Serial.println("ERROR component=sensors mode=dummy event=init_failed");
+        Serial.println("ERROR component=sensors mode=real event=init_failed");
         return;
     }
     is_initialized = lora_init();
@@ -73,12 +82,12 @@ void loop()
     telemetry_t telemetry{};
     if (!sensors_read(&telemetry.soil_moisture, &telemetry.temperature,
                       &telemetry.humidity)) {
-        Serial.println("ERROR component=sensors mode=dummy event=read_failed");
+        Serial.println("ERROR component=sensors mode=real event=read_failed");
         delay(SEND_INTERVAL_MS);
         return;
     }
 
-    Serial.print("INFO component=sensors mode=dummy soil_moisture=");
+    Serial.print("INFO component=sensors mode=real soil_moisture=");
     Serial.print(telemetry.soil_moisture, 1);
     Serial.print(" temperature=");
     Serial.print(telemetry.temperature, 1);
@@ -94,7 +103,7 @@ void loop()
         return;
     }
 
-    Serial.print("INFO component=protocol mode=dummy event=encoded payload=");
+    Serial.print("INFO component=protocol mode=real event=encoded payload=");
     Serial.println(tx_buffer);
 
     if (!lora_send(reinterpret_cast<const uint8_t *>(tx_buffer), std::strlen(tx_buffer))) {

@@ -132,6 +132,8 @@ struct server_response_t {
     uint32_t sequence;
     bool success;
     char message[64];
+    bool has_water_required;
+    bool water_required;
 };
 ```
 
@@ -153,17 +155,12 @@ bool sensors_read(
 );
 ```
 
-### 初期実験
+### 実測取得
 
-すべてのセンサーが揃っていない場合は、一部を固定値やダミーデータにしてLoRa通信部分を先行検証してよい。
-
-例:
-
-```text
-soil_moisture = 実測値
-temperature   = 25.0
-humidity      = 60.0
-```
+SHT40IからCRC検証済みの温度℃・湿度%RHを読み、土壌センサーは
+`analogReadMilliVolts`でmV値を取得し、既存キー`soil_moisture`へ入れる。GPIO・ADC設定は配線メモに従う。
+読取失敗や通信仕様の範囲外では全出力を保持してfalseを返し、送信しない。
+初期化失敗時は送信を停止する。配線を直し、リセットして再初期化する。
 
 ---
 
@@ -188,7 +185,7 @@ bool protocol_encode_telemetry(
   "type": "telemetry",
   "device_id": "field-node-01",
   "sequence": 15,
-  "soil_moisture": 35.2,
+  "soil_moisture": 1998.0,
   "temperature": 27.4,
   "humidity": 68.2
 }
@@ -311,7 +308,7 @@ Arduinoの `Serial.print()` / `Serial.println()` を使用する。`setup()` で
 例:
 
 ```text
-INFO TELEMETRY: soil=35.2 temp=27.4 humidity=68.2
+INFO TELEMETRY: soil_moisture=1998.0 temp=27.4 humidity=68.2
 INFO LORA: TX seq=15
 INFO LORA: RX seq=15 status=ok
 ```
@@ -386,7 +383,7 @@ sequence matched
 例:
 
 ```text
-INFO SENSOR: soil=35.2 temp=27.4 humidity=68.2
+INFO SENSOR: soil_moisture=1998.0 temp=27.4 humidity=68.2
 INFO LORA: TX sequence=21
 INFO LORA: RX sequence=21
 INFO SERVER: status=ok

@@ -14,6 +14,8 @@ struct server_response_t {
     uint32_t sequence;
     bool success;
     char message[64];
+    bool has_water_required;
+    bool water_required;
 };
 
 #endif
