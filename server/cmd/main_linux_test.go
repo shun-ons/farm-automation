@@ -112,7 +112,7 @@ func TestRunWithPTY(t *testing.T) {
 			prefix += `{"type":"telemetry","device_id":"field-node-01","sequence":0,"soil_moisture":0,"temperature":0,"humidity":0}` + "\n"
 		}
 		packet := domain.Telemetry{Type: "telemetry", DeviceID: tt.device, Sequence: tt.seq,
-			SoilMoisture: 35.2, Temperature: 25, Humidity: 60}
+			SoilMoisture: 2500, Temperature: 25, Humidity: 60}
 		payload, err := json.Marshal(packet)
 		if err != nil {
 			t.Fatal(err)
@@ -128,7 +128,7 @@ func TestRunWithPTY(t *testing.T) {
 		if err := json.Unmarshal(line, &ack); err != nil {
 			t.Fatal(err)
 		}
-		if ack.Type != "ack" || ack.Sequence != tt.seq || ack.Status != tt.status ||
+		if ack.Type != "ack" || ack.Sequence != tt.seq || ack.Status != tt.status || ack.WaterRequired != (tt.status == "ok") ||
 			(tt.status == "error" && ack.Message != "invalid telemetry") {
 			t.Fatalf("ACK = %+v; want sequence=%d status=%s", ack, tt.seq, tt.status)
 		}

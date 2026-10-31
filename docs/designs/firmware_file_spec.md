@@ -52,6 +52,8 @@ struct server_response_t {
 };
 ```
 
+`server_response_t::water_required` はJSONの同名フラグを表す。`has_water_required`で項目の省略とfalseを区別する。ACK受信・表示は実装済み。実際の水やり制御は未実装。
+
 `server_response_t::success` はJSONの `status == "ok"` を表す。`message` が省略された場合は空文字とする。固定長文字列は末尾を必ず `\0` にする。
 
 ## 6. `firmware/sensors.h` / `sensors.cpp`
@@ -82,7 +84,7 @@ bool protocol_decode_response(
 | 関数 | 引数 | 戻り値 | 失敗条件と副作用 |
 |---|---|---|---|
 | `protocol_encode_telemetry` | 入力構造体、出力バッファ、総容量 | JSONを完全に書けたら `true` | null引数、容量不足、JSON生成失敗で `false`。成功時は `type=telemetry`、`DEVICE_ID`、計測値を含むJSONを出力し、末尾を `\0` にする。 |
-| `protocol_decode_response` | `\0` 終端された受信JSON、出力構造体 | 有効なACKなら `true` | 不正JSON、`type != "ack"`、`sequence` 欠落または0、`status` が `ok` / `error` 以外、長すぎる `message`、null引数で `false`。成功時に番号、成否、メッセージを設定する。 |
+| `protocol_decode_response` | `\0` 終端された受信JSON、出力構造体 | 有効なACKなら `true` | 不正JSON、`type != "ack"`、`sequence` 欠落または0、`status` が `ok` / `error` 以外、長すぎる `message`、null引数で `false`。`water_required` の欠落・boolean以外、またはerrorとtrueの組み合わせも拒否する。成功時に番号、成否、水やり要求、メッセージを設定する。 |
 
 ACK解析は `sequence` の一致判定を行わない。一致判定は `firmware.ino` が送信番号と比較する。`status=error` は解析自体には成功し、`success=false` とする。受信バイト列の末尾に `\0` を加える責任は呼び出し側にある。
 

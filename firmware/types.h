@@ -5,7 +5,7 @@
 
 struct telemetry_t {
     uint32_t sequence;
-    float soil_moisture;
+    float soil_moisture; // Sensor output voltage in mV.
     float temperature;
     float humidity;
 };

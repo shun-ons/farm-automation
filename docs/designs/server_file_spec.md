@@ -40,6 +40,7 @@ type Response struct {
     Type     string `json:"type"`
     Sequence uint32 `json:"sequence"`
     Status   string `json:"status"`
+    WaterRequired bool `json:"water_required"`
     Message  string `json:"message,omitempty"`
 }
 
@@ -114,14 +115,14 @@ type TelemetryService struct {
     logger *slog.Logger
 }
 
-func NewTelemetryService(client lora.Client, logger *slog.Logger) (*TelemetryService, error)
+func NewTelemetryService(client lora.Client, logger *slog.Logger, dryThresholdMV float64) (*TelemetryService, error)
 func (s *TelemetryService) Run(ctx context.Context) error
 func (s *TelemetryService) HandlePayload(ctx context.Context, payload []byte) error
 ```
 
 | 関数 | 引数 | 戻り値 | 責務 |
 |---|---|---|---|
-| `NewTelemetryService` | 非nilの `Client` と `Logger` | サービス、または `error` | 依存オブジェクトを確認して保持する。 |
+| `NewTelemetryService` | 非nilの `Client` と `Logger`、正の有限値の乾燥しきい値[mV] | サービス、または `error` | 依存オブジェクトを確認して保持する。 |
 | `Run` | 終了通知用の `ctx` | 正常なキャンセル時 `nil`、継続不能なエラー時 `error` | `Receive` を繰り返し呼び、得たペイロードを `HandlePayload` に渡す。個別パケットのエラーはログに記録して次の受信へ進む。 |
 | `HandlePayload` | `ctx` と1パケット分の受信バイト列 | 処理成功なら `nil`、解析・検証・ACK送信失敗時 `error` | Decode → Validate → ログ → ACK生成 → `Send` を担当する。 |
 
@@ -147,3 +148,5 @@ func (s *TelemetryService) HandlePayload(ctx context.Context, payload []byte) er
 実機依存部分が確定するまでは、`Client` のmockとLinux仮想端末で検証する。
 
 `server/go.mod` と `server/go.sum` は依存関係を管理するファイルで、アプリケーション関数は定義しない。
+
+土壌水分によるACK: `NewTelemetryService` の第3引数に乾燥しきい値[mV]を明示する。公式初期値は3.3V給電で2100、5V給電で3100。正常なTelemetryで土壌水分電圧がしきい値以上の場合のみ `water_required: true`。それ以外はfalseを省略せず返す。不正なしきい値（0以下・NaN・無限大）は生成時に拒否する。詳細は[通信ルール](communication_rules.md)を参照。

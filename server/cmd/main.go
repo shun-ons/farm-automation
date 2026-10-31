@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/shun-ons/farm-automation/server/internal/domain"
 	"github.com/shun-ons/farm-automation/server/internal/lora"
 	"github.com/shun-ons/farm-automation/server/internal/service"
 )
@@ -66,7 +67,7 @@ func run(ctx context.Context) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, client.Close()) }()
-	telemetryService, err := service.NewTelemetryService(client, slog.Default())
+	telemetryService, err := service.NewTelemetryService(client, slog.Default(), domain.SoilDryThreshold3V3)
 	if err != nil {
 		return err
 	}

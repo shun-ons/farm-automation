@@ -206,7 +206,8 @@ bool protocol_decode_response(
 {
   "type": "ack",
   "sequence": 15,
-  "status": "ok"
+  "status": "ok",
+  "water_required": true
 }
 ```
 
