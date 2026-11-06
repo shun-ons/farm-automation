@@ -88,12 +88,11 @@ func Content(event alerts.Event) string {
 
 func (d *Discord) Send(ctx context.Context, event alerts.Event) error {
 	payload := struct {
-		Username        string `json:"username"`
 		Content         string `json:"content"`
 		AllowedMentions struct {
 			Parse []string `json:"parse"`
 		} `json:"allowed_mentions"`
-	}{Username: "Farm Bot", Content: Content(event)}
+	}{Content: Content(event)}
 	payload.AllowedMentions.Parse = []string{}
 	data, err := json.Marshal(payload)
 	if err != nil {
