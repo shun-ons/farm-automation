@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"time"
 
 	"github.com/shun-ons/farm-automation/server/internal/domain"
 	"github.com/shun-ons/farm-automation/server/internal/lora"
@@ -15,7 +16,16 @@ type TelemetryService struct {
 	client         lora.Client
 	logger         *slog.Logger
 	dryThresholdMV float64
+	observer       TelemetryObserver
 }
+
+// TelemetryObserver must enqueue without waiting for disk or network I/O.
+type TelemetryObserver interface {
+	Observe(domain.Telemetry, time.Time)
+}
+
+// SetTelemetryObserver is configured before starting Run.
+func (s *TelemetryService) SetTelemetryObserver(observer TelemetryObserver) { s.observer = observer }
 
 func NewTelemetryService(client lora.Client, logger *slog.Logger, dryThresholdMV float64) (*TelemetryService, error) {
 	if client == nil {
@@ -37,6 +47,7 @@ func NewTelemetryService(client lora.Client, logger *slog.Logger, dryThresholdMV
 }
 
 func (s *TelemetryService) HandlePayload(ctx context.Context, payload []byte) error {
+	receivedAt := time.Now()
 	telemetry, err := lora.DecodeTelemetry(payload)
 	if err != nil {
 		s.logger.Error("failed to decode telemetry", "error", err)
@@ -76,6 +87,9 @@ func (s *TelemetryService) HandlePayload(ctx context.Context, payload []byte) er
 	}
 
 	s.logger.Info("sent ACK", "sequence", response.Sequence, "status", response.Status, "water_required", response.WaterRequired)
+	if validationErr == nil && s.observer != nil {
+		s.observer.Observe(telemetry, receivedAt)
+	}
 	return validationErr
 }
 

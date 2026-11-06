@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -64,6 +66,41 @@ func TestLoadSerialConfigInvalid(t *testing.T) {
 }
 
 func TestRunWithPTY(t *testing.T) {
+	t.Setenv("DISCORD_NOTIFICATIONS_ENABLED", "false")
+	runWithPTY(t)
+}
+
+func TestCorruptAlertStateDoesNotStopACK(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(path, []byte("{broken"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DISCORD_NOTIFICATIONS_ENABLED", "true")
+	t.Setenv("DISCORD_WEBHOOK_URL", "https://discord.com/api/webhooks/test/unused")
+	t.Setenv("SOIL_ALERT_ENABLED", "false")
+	t.Setenv("ALERT_STATE_PATH", path)
+	runWithPTY(t)
+	data, err := os.ReadFile(path)
+	if err != nil || string(data) != "{broken" {
+		t.Fatal("corrupt state was reset", err)
+	}
+}
+
+func TestNotifyTestSkipsSerial(t *testing.T) {
+	t.Setenv("LORA_DEVICE", "")
+	t.Setenv("DISCORD_NOTIFICATIONS_ENABLED", "true")
+	t.Setenv("DISCORD_WEBHOOK_URL", "http://invalid.example/secret")
+	err := execute(context.Background(), []string{"--notify-test"})
+	if err == nil || !strings.Contains(err.Error(), "HTTPS required") || strings.Contains(err.Error(), "secret") {
+		t.Fatal(err)
+	}
+	if err := execute(context.Background(), []string{"--bad"}); err == nil {
+		t.Fatal("unknown flag accepted")
+	}
+}
+
+func runWithPTY(t *testing.T) {
+	t.Helper()
 	configEnv(t)
 	fd, err := unix.Open("/dev/ptmx", unix.O_RDWR|unix.O_NOCTTY|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 	if err != nil {
