@@ -224,3 +224,14 @@ feature/lora-ack
 **ESP32から送信したセンサーデータをFUTRO上のGoサーバが受信し、そのACKをESP32が正常に受け取れること。**
 
 実測送信の実験手順と相手側mV対応の前提は[実測Telemetry実験](docs/designs/real_sensor_telemetry.md)を参照。
+
+## Discord通知
+
+GoサーバにはIncoming Webhookによる乾燥・乾燥解除・通信途絶・通信復旧・テスト通知を追加している。
+テスト運用では`TELEMETRY_NOTIFICATIONS_ENABLED=true`にすると、各測定の受信時に
+既存ACKと同じmV判定による水やり必要／不要と測定値を通知する。
+初期状態は無効。既存のmV形式Telemetryと`water_required`付きACKは維持する。
+乾燥通知には実機の乾燥・湿潤基準mVを設定し、通知用の水分指標へ換算する。
+通知状態と未配信イベントはローカルJSONへ保存し、Discord障害でもACKを継続する。
+設定・Webhook作成・テスト通知・停止方法は[Goサーバの手順](server/README.md#discord通知phase-1)、
+追加仕様は[Discord通知設計](docs/designs/discord-notification-design.md)を参照。

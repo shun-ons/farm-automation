@@ -1,5 +1,16 @@
 # Goサーバ ファイル別API仕様
 
+## Discord通知の追加（2026-11-01）
+
+`internal/alerts`は状態遷移・ローカルJSON・未配信イベントと再試行を担当し、
+`internal/notify`はIncoming Webhook、`internal/config`は通知用環境変数を担当する。
+`TelemetryService.SetTelemetryObserver`で起動前に非ブロッキングのobserverを設定できる。
+正常なTelemetryの既存ACK送信後、受信時刻と既存Telemetry型を渡す。
+UART・JSONプロトコル・バリデーション・ACKの形式と既存判定は変更しない。
+現行土壌値はmVのため、通知だけ明示的な乾燥／湿潤校正値から指標へ換算する。
+CLIは既存配置を維持し`go run ./cmd --notify-test`。通常のLoRaループを起動せずテスト通知する。
+設定・制限・再試行停止後の復旧は[サーバREADME](../../server/README.md)を参照。
+
 ## 1. 位置づけ
 
 本書は `server/` 内のファイル、公開API、引数、戻り値、エラー時の扱いを定義する。処理全体は[サーバ詳細設計](server_detailed_design.md)、JSON形式は[全体設計](overall_design.md)を参照する。Go側はLinux向けに実装し、仮想端末で検証している。無線・実機での検証は未実施。起動とテストの手順は[GoサーバREADME](../../server/README.md)を参照する。
