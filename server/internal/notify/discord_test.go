@@ -48,17 +48,34 @@ func TestDiscordPayload(t *testing.T) {
 
 func TestMeasurementReportContent(t *testing.T) {
 	for _, needed := range []bool{true, false} {
-		event := alerts.Event{Kind: alerts.TelemetryReport, DeviceID: "field-node-01", CreatedAt: time.Now(),
+		event := alerts.Event{Kind: alerts.TelemetryReport, DeviceID: "field-node-01", CreatedAt: time.Now(), ScheduledAt: time.Now(), LastSeen: time.Now(),
 			WaterRequired: &needed, Threshold: 2100, Telemetry: &domain.Telemetry{Sequence: 3, SoilMoisture: 2500, Temperature: 20, Humidity: 60}}
 		message := Content(event)
 		want := "現時点では水やり不要です"
 		if needed {
 			want = "水やりが必要です"
 		}
-		for _, text := range []string{want, "2500.0 mV", "2100 mV以上", "sequence: 3", "試験用しきい値", "JST"} {
+		for _, text := range []string{want, "2500.0 mV", "2100 mV以上", "sequence: 3", "試験用しきい値", "JST", "通知予定:", "最終受信:"} {
 			if !strings.Contains(message, text) {
 				t.Fatalf("missing %s in %s", text, message)
 			}
+		}
+	}
+}
+
+func TestScheduledReportWithoutFreshData(t *testing.T) {
+	for _, hasData := range []bool{false, true} {
+		event := alerts.Event{Kind: alerts.TelemetryReport, ScheduledAt: time.Now(), CreatedAt: time.Now()}
+		if hasData {
+			event.Telemetry = &domain.Telemetry{SoilMoisture: 2500}
+			event.LastSeen = time.Now().Add(-time.Hour)
+		}
+		message := Content(event)
+		if !strings.Contains(message, "判定できません") || strings.Contains(message, "判定: 水やりが必要") || strings.Contains(message, "判定: 現時点では水やり不要") {
+			t.Fatal(message)
+		}
+		if hasData && !strings.Contains(message, "参考・最終測定") {
+			t.Fatal(message)
 		}
 	}
 }

@@ -67,34 +67,40 @@ CIでも同じテストを実行する。
 
 ## Discord通知（Phase 1）
 
-### テスト運用：受信ごとに水やり判定を通知
+### 常時受信と定時通知（08:00・12:00・21:00 JST）
 
-朝・昼・晩の各測定に対し、毎回「水やりが必要／現時点では不要」とセンサー値を送りたい場合は、
-次の設定を使う。送信時刻はマイコン側で設定し、Goサーバは正常なTelemetryの受信後に通知する。
+マイコンからのデータは常時受信し、測定結果のDiscord通知は日本時間の毎日08:00・12:00・21:00に行う。
+受信のたびには通知せず、通知時点の最新の正常な測定値で水やりの必要／不要を判定する。
+サーバは常時起動しておく。サーバのOSタイムゾーンがUTCでも、通知時刻の基準はJST。
 
 ```dotenv
 DISCORD_NOTIFICATIONS_ENABLED=true
 TELEMETRY_NOTIFICATIONS_ENABLED=true
+TELEMETRY_REPORT_MAX_AGE=15m
 SOIL_ALERT_ENABLED=false
 ```
 
 Webhook URLは従来どおり`.env`に設定する。判定には既存ACKの`water_required`と同じ
 乾燥しきい値を使う。現行起動設定は3.3V用の2100mV以上で「必要」、それ未満で「不要」。
-測定通知にはmV、しきい値、温湿度、sequence、JSTの受信日時と、試験用判定である旨を含める。
+測定通知にはmV、しきい値、温湿度、sequence、JSTの通知予定・最終受信日時と、試験用判定である旨を含める。
 このモードは0～100の校正値を必要とせず、実測値を含水率%へ換算しない。
 判定結果は手動水やりの判断材料であり、給水の実行を意味しない。
 
-同じ乾燥状態でも新しいsequenceの測定は通知する。
-同一Telemetry（sequenceと測定値がすべて一致）の1分以内の再送は抑止し、
-この情報も再起動後に引き継ぐ。1分以上後は同じsequence・測定値でも再度通知できる。
-再起動でsequenceが再利用されるため、番号だけで永久に重複判定しない。
-Discord障害時の未配信測定通知はデバイスごとに最新1件へ置換する（過去の測定履歴は保存しない）。
-`TELEMETRY_NOTIFICATIONS_ENABLED=false`へ戻すと受信ごとの通知を止める。
-校正後の状態遷移通知は別の`SOIL_ALERT_ENABLED`で制御する。
+最新の正常Telemetry・最終受信時刻・通知を生成した予定時刻をJSONへ保存する。
+同じデータでも各予定時刻に通知し、同じ予定時刻には再起動しても再生成しない。
+未受信または最終受信から`TELEMETRY_REPORT_MAX_AGE`以上経過した場合も定時通知は行うが、
+「判定できません」と表示して水やり必要／不要を断定しない。古い測定値は参考として明示する。
+この鮮度判定は通信異常の監視間隔とは別の設定。
 
-通信監視の間隔は送信時刻の最大の空白に合わせる。
-例えば06時・12時・18時なら夜間は12時間空くので、`DEVICE_EXPECTED_INTERVAL=12h`と猶予を設定する。
-サーバに朝昼晩のタイマーや定刻通知は追加していない。
+予定時刻と同じ分（例08:00:30）に起動した場合は、その回を未生成なら生成する。
+08:01以降など遅れて起動した場合、停止中に過ぎた予定時刻をまとめて送らず、次の予定時刻から開始する。
+稼働プロセスの一時停止・時刻の前進で複数回分を跨いだ場合は最新の予定時刻だけを生成する。
+Discord障害中の未配信測定通知は最新1件へ置換する。保存済みpendingの再試行は予定時刻外にも行うため、
+実際の到着が遅れる場合がある。旧版の「受信ごとの測定通知」の未配信分は起動時に破棄する。
+`TELEMETRY_NOTIFICATIONS_ENABLED=false`へ戻すと測定結果の定時通知を止める。
+校正後の乾燥状態遷移通知と通信途絶・復旧通知は別機能で、各有効設定に従って即時に生成する。
+定時の測定結果だけを送る場合は`SOIL_ALERT_ENABLED=false`、`DEVICE_MONITORING_ENABLED=false`とする。
+通信監視も有効にする場合、想定間隔と猶予を実際の常時送信の間隔に合わせて設定する。
 
 乾燥・乾燥解除・通信途絶・通信復旧と明示的なテスト通知に対応する。
 Incoming Webhookへ外向きHTTPSで送信し、BotトークンやHTTP待受は使わない。
@@ -133,7 +139,8 @@ HTTP送信は`wait=true`、`allowed_mentions.parse=[]`、既定10秒タイムア
 |---|---|---|
 | `DISCORD_NOTIFICATIONS_ENABLED` | `false` | 通知全体の有効化 |
 | `DISCORD_WEBHOOK_URL` | なし | 有効時必須。HTTPS |
-| `TELEMETRY_NOTIFICATIONS_ENABLED` | `false` | 正常測定ごとの水やり必要／不要通知。既存ACKのmV判定を使用 |
+| `TELEMETRY_NOTIFICATIONS_ENABLED` | `false` | 毎日08:00・12:00・21:00 JSTに最新値で水やり必要／不要を通知 |
+| `TELEMETRY_REPORT_MAX_AGE` | `15m` | 定時の判定に使えるデータの鮮度。以上経過で判定不可 |
 | `DISCORD_REQUEST_TIMEOUT` | `10s` | POSTの期限 |
 | `ALERT_STATE_PATH` | `./data/alert_state.json` | 起動時に絶対パスをログ出力 |
 | `ALERT_DEVICE_ID` | `field-node-01` | 初回未受信も監視する1台。別IDは通知評価しない |

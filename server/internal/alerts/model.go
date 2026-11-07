@@ -9,15 +9,14 @@ import (
 type Kind string
 
 const (
-	SoilDry               Kind = "SOIL_DRY"
-	SoilRecovered         Kind = "SOIL_RECOVERED"
-	DeviceOffline         Kind = "DEVICE_OFFLINE"
-	DeviceOnline          Kind = "DEVICE_ONLINE"
-	Test                  Kind = "TEST"
-	TelemetryReport       Kind = "TELEMETRY_REPORT"
-	ReportDuplicateWindow      = time.Minute
-	MaxPending                 = 128
-	MaxEventAge                = 72 * time.Hour
+	SoilDry         Kind = "SOIL_DRY"
+	SoilRecovered   Kind = "SOIL_RECOVERED"
+	DeviceOffline   Kind = "DEVICE_OFFLINE"
+	DeviceOnline    Kind = "DEVICE_ONLINE"
+	Test            Kind = "TEST"
+	TelemetryReport Kind = "TELEMETRY_REPORT"
+	MaxPending           = 128
+	MaxEventAge          = 72 * time.Hour
 )
 
 type Options struct {
@@ -29,6 +28,7 @@ type Options struct {
 	CalibrationDryMV, CalibrationWetMV            float64
 	ReminderInterval                              time.Duration
 	ReportEnabled                                 bool
+	ReportMaxAge                                  time.Duration
 	WaterThresholdMV                              float64
 }
 
@@ -46,6 +46,7 @@ type Event struct {
 	NextAttempt      time.Time         `json:"next_attempt"`
 	Blocked          bool              `json:"blocked"`
 	WaterRequired    *bool             `json:"water_required,omitempty"`
+	ScheduledAt      time.Time         `json:"scheduled_at,omitempty"`
 }
 
 type DeviceState struct {
@@ -56,6 +57,8 @@ type DeviceState struct {
 	LastSuccess         map[Kind]time.Time `json:"last_success"`
 	LastReportTelemetry *domain.Telemetry  `json:"last_report_telemetry,omitempty"`
 	LastReportAt        time.Time          `json:"last_report_at,omitempty"`
+	LatestTelemetry     *domain.Telemetry  `json:"latest_telemetry,omitempty"`
+	LastReportSlot      time.Time          `json:"last_report_slot,omitempty"`
 }
 
 type State struct {

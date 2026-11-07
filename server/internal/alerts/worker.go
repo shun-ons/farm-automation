@@ -51,7 +51,8 @@ func NewWorker(opts Options, store StateStore, notifier Notifier, logger *slog.L
 	kept := state.Pending[:0]
 	for _, event := range state.Pending {
 		if event.Kind == TelemetryReport {
-			if opts.ReportEnabled {
+			// Old receive-triggered reports must not escape outside a scheduled slot.
+			if opts.ReportEnabled && !event.ScheduledAt.IsZero() {
 				kept = append(kept, event)
 			}
 			continue
@@ -88,6 +89,14 @@ func (w *Worker) save() bool {
 		w.failed.Store(true)
 		w.logger.Error("alert state save failed; notifications disabled; ACK continues", "component", "alerts", "error", err)
 		return false
+	}
+	return true
+}
+
+func (w *Worker) schedule(after, now time.Time) bool {
+	device := w.state.Devices[w.opts.DeviceID]
+	if event := ScheduledReport(device, w.opts.DeviceID, after, now, w.opts); event != nil {
+		return w.enqueue(*event) && w.save()
 	}
 	return true
 }
@@ -212,8 +221,17 @@ func (w *Worker) Run(ctx context.Context) {
 	}()
 	defer func() { cancel(); <-done }()
 	busy := false
+	// Allow the current scheduled minute on startup, but never replay earlier
+	// slots missed while stopped. Persisted LastReportSlot covers same-minute restarts.
+	reportCursor := time.Now().Truncate(time.Minute).Add(-time.Nanosecond)
 	for !w.failed.Load() {
 		now := time.Now()
+		if !w.schedule(reportCursor, now) {
+			return
+		}
+		if now.After(reportCursor) {
+			reportCursor = now
+		}
 		if w.expire(now) && !w.save() {
 			return
 		}

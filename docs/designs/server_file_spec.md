@@ -11,6 +11,10 @@ UART・JSONプロトコル・バリデーション・ACKの形式と既存判定
 CLIは既存配置を維持し`go run ./cmd --notify-test`。通常のLoRaループを起動せずテスト通知する。
 設定・制限・再試行停止後の復旧は[サーバREADME](../../server/README.md)を参照。
 
+2026-11-07: `alerts/schedule.go`でJSTの08:00・12:00・21:00を判定し、受信とは独立して
+最新Telemetryの定時通知を生成する。`Evaluate`は最新正常値と受信時刻を保持し、
+受信ごとの測定通知は生成しない。通知予定時刻と最新値は既存のJSONへ永続化する。
+
 ## 1. 位置づけ
 
 本書は `server/` 内のファイル、公開API、引数、戻り値、エラー時の扱いを定義する。処理全体は[サーバ詳細設計](server_detailed_design.md)、JSON形式は[全体設計](overall_design.md)を参照する。Go側はLinux向けに実装し、仮想端末で検証している。無線・実機での検証は未実施。起動とテストの手順は[GoサーバREADME](../../server/README.md)を参照する。
