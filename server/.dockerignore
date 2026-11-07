@@ -1,0 +1,7 @@
+.env
+.env.*
+data/
+*.log
+*.test
+farm-server
+farm-server.*

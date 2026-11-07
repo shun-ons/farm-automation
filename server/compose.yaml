@@ -1,0 +1,36 @@
+name: farm-automation
+
+services:
+  farm-server:
+    image: farm-automation-server:local
+    build:
+      context: .
+      target: runtime
+    user: "${FARM_UID:-1000}:${FARM_GID:-1000}"
+    group_add:
+      - "${LORA_GID:-20}"
+    env_file:
+      - .env
+    environment:
+      LORA_DEVICE: /dev/lora
+      ALERT_STATE_PATH: /data/alert_state.json
+    devices:
+      - "${LORA_HOST_DEVICE:-/dev/ttyUSB0}:/dev/lora:rw"
+    volumes:
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
