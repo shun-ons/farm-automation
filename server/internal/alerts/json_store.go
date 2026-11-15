@@ -42,6 +42,9 @@ func (s JSONStore) Load() (State, error) {
 		if device.LastReportTelemetry != nil && (device.LastReportTelemetry.Validate() != nil || device.LastReportTelemetry.DeviceID != id || device.LastReportAt.IsZero()) {
 			return State{}, errors.New("invalid report state; evaluation disabled")
 		}
+		if device.LatestTelemetry != nil && (device.LatestTelemetry.Validate() != nil || device.LatestTelemetry.DeviceID != id || device.LastSeen.IsZero()) {
+			return State{}, errors.New("invalid latest telemetry; evaluation disabled")
+		}
 	}
 	ids := make(map[string]bool)
 	for _, event := range state.Pending {
@@ -49,7 +52,8 @@ func (s JSONStore) Load() (State, error) {
 			(event.Kind != SoilDry && event.Kind != SoilRecovered && event.Kind != DeviceOffline && event.Kind != DeviceOnline && event.Kind != TelemetryReport) {
 			return State{}, errors.New("invalid pending event; evaluation disabled")
 		}
-		if event.Kind == TelemetryReport && (event.Telemetry == nil || event.Telemetry.Validate() != nil || event.WaterRequired == nil) {
+		if event.Kind == TelemetryReport && ((event.Telemetry != nil && event.Telemetry.Validate() != nil) ||
+			(event.WaterRequired != nil && event.Telemetry == nil) || (event.ScheduledAt.IsZero() && (event.Telemetry == nil || event.WaterRequired == nil))) {
 			return State{}, errors.New("invalid pending report; evaluation disabled")
 		}
 		ids[event.ID] = true

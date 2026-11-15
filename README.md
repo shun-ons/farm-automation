@@ -228,8 +228,9 @@ feature/lora-ack
 ## Discord通知
 
 GoサーバにはIncoming Webhookによる乾燥・乾燥解除・通信途絶・通信復旧・テスト通知を追加している。
-テスト運用では`TELEMETRY_NOTIFICATIONS_ENABLED=true`にすると、各測定の受信時に
-既存ACKと同じmV判定による水やり必要／不要と測定値を通知する。
+`TELEMETRY_NOTIFICATIONS_ENABLED=true`にすると、常時受信した最新の正常値を使い、
+日本時間の毎日08:00・12:00・21:00に水やり必要／不要と測定値を通知する。
+データ未受信・最終受信から既定15分以上の場合は判定不可を通知する。
 初期状態は無効。既存のmV形式Telemetryと`water_required`付きACKは維持する。
 乾燥通知には実機の乾燥・湿潤基準mVを設定し、通知用の水分指標へ換算する。
 通知状態と未配信イベントはローカルJSONへ保存し、Discord障害でもACKを継続する。

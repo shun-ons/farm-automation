@@ -19,14 +19,7 @@ func Evaluate(device *DeviceState, t domain.Telemetry, now time.Time, opts Optio
 	}
 	device.Offline = false
 	device.LastSeen = now
-	if opts.ReportEnabled {
-		duplicate := device.LastReportTelemetry != nil && *device.LastReportTelemetry == t && now.Sub(device.LastReportAt) < ReportDuplicateWindow
-		if !duplicate {
-			waterRequired := t.SoilMoisture >= opts.WaterThresholdMV
-			events = append(events, Event{Kind: TelemetryReport, Telemetry: &t, WaterRequired: &waterRequired, Threshold: opts.WaterThresholdMV})
-			device.LastReportTelemetry, device.LastReportAt = &t, now
-		}
-	}
+	device.LatestTelemetry = &t
 	if opts.SoilEnabled {
 		index := 100 * (t.SoilMoisture - opts.CalibrationDryMV) / (opts.CalibrationWetMV - opts.CalibrationDryMV)
 		index = math.Max(0, math.Min(100, index))

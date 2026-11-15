@@ -24,7 +24,7 @@ type Notification struct {
 func LoadNotification() (Notification, error) {
 	cfg := Notification{StatePath: "./data/alert_state.json", RequestTimeout: 10 * time.Second,
 		Options: alerts.Options{DeviceID: "field-node-01", Monitoring: true, ExpectedInterval: 8 * time.Hour,
-			OfflineGrace: 2 * time.Hour, CheckInterval: 10 * time.Minute, DryThreshold: 30, RecoverThreshold: 40, WaterThresholdMV: domain.SoilDryThreshold3V3}}
+			OfflineGrace: 2 * time.Hour, CheckInterval: 10 * time.Minute, DryThreshold: 30, RecoverThreshold: 40, WaterThresholdMV: domain.SoilDryThreshold3V3, ReportMaxAge: 15 * time.Minute}}
 	var err error
 	if value, ok := os.LookupEnv("DISCORD_NOTIFICATIONS_ENABLED"); ok {
 		cfg.Enabled, err = strconv.ParseBool(value)
@@ -64,6 +64,7 @@ func LoadNotification() (Notification, error) {
 		{"DEVICE_CHECK_INTERVAL", &cfg.Options.CheckInterval, false},
 		{"SOIL_DRY_REMINDER_INTERVAL", &cfg.Options.ReminderInterval, true},
 		{"DISCORD_REQUEST_TIMEOUT", &cfg.RequestTimeout, false},
+		{"TELEMETRY_REPORT_MAX_AGE", &cfg.Options.ReportMaxAge, false},
 	} {
 		if value, ok := os.LookupEnv(entry.name); ok {
 			if entry.allowZero && value == "0" {
