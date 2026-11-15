@@ -65,6 +65,65 @@ CIでも同じテストを実行する。
 
 ファームウェアの通信処理とセンサー実測は別途必要。仮想端末の成功は無線疎通の確認ではない。
 
+## Docker（Ubuntu/Linux）
+
+`Dockerfile`はGoで静的ビルドし、実行イメージにはバイナリとHTTPS用CA証明書だけを含める。
+`.dockerignore`で`.env`・バックアップ・状態ファイルを除外し、Webhook URLをイメージへ入れない。
+Composeは非rootで実行し、USBシリアルだけを渡す。HTTPポートは公開しない。
+通知時刻はコンテナ内でもJSTの08:00・12:00・21:00。ホストのタイムゾーンに依存しない。
+macOSのDockerでは今回のLinux USBシリアル運用を検証していないため、実機運用はUbuntuで行う。
+
+既存の`.env`を引き継げる。未作成なら`.env.example`から作成し、Webhook設定を行う。
+初期UID/GIDは1000、シリアルの追加グループは20（Ubuntuのdialout）。異なる場合は
+`id -u`、`id -g`、`stat -c %g /dev/ttyUSB0`を確認して、`.env`の
+`FARM_UID`・`FARM_GID`・`LORA_GID`を合わせる。
+`LORA_HOST_DEVICE`にはホスト上の安定した`/dev/serial/by-id/...`を指定できる。
+コンテナ内は`/dev/lora`へ固定し、`.env`の`LORA_DEVICE`と`ALERT_STATE_PATH`はCompose側で上書きする。
+
+```bash
+cd ~/dev/farm-automation/server
+install -d -m 700 data
+docker compose config --quiet
+docker compose build
+# まず停止状態で作成。既存の受信サービスは継続できる。
+docker compose create farm-server
+```
+
+`./data`を`/data`へマウントし、既存の`data/alert_state.json`を引き継ぐ。
+ホストユーザーが所有・書込み可能であることを確認する。コンテナ再作成や`down`でも状態は残る。
+`docker compose config`や`docker inspect`の全出力にはWebhook URLが含まれ得るため、
+設定検証は`config --quiet`を使い、全設定を共有しない。
+
+既存のsystemdサービスとコンテナを同時に起動すると、同じシリアルと状態ファイルを取り合う。
+運用を切り替えるときは、先に既存サービスを停止・自動起動無効にしてから起動する。
+
+```bash
+systemctl --user disable --now farm-lora.service
+docker compose up -d --no-build
+docker compose logs -f --tail 30 farm-server
+```
+
+停止は`docker compose stop`、コンテナ削除は`docker compose down`。
+既存サービスへ戻す場合は`docker compose down`の後に
+`systemctl --user enable --now farm-lora.service`を実行する。
+USBを抜き差しした場合、マッピングを更新するため`docker compose up -d --force-recreate`を使う。
+`.env`を変更した場合も`up -d --force-recreate`で反映する（単なる`restart`では環境変数は更新されない）。
+
+イメージ内の単体テストは次で実行する。実際のWebhookには送信しない。
+
+```bash
+docker build --target test -t farm-automation-server:test .
+```
+
+テスト通知だけを送る場合は、実機ポートを使わずに実行できる。
+
+```bash
+docker run --rm --env-file .env farm-automation-server:local --notify-test
+```
+
+本体はSIGTERMで終了し、Composeは15秒の終了猶予を設ける。
+ログはDockerで最大10MB×3ファイルに制限する。
+
 ## Discord通知（Phase 1）
 
 ### 常時受信と定時通知（08:00・12:00・21:00 JST）

@@ -236,3 +236,6 @@ GoサーバにはIncoming Webhookによる乾燥・乾燥解除・通信途絶�
 通知状態と未配信イベントはローカルJSONへ保存し、Discord障害でもACKを継続する。
 設定・Webhook作成・テスト通知・停止方法は[Goサーバの手順](server/README.md#discord通知phase-1)、
 追加仕様は[Discord通知設計](docs/designs/discord-notification-design.md)を参照。
+
+Ubuntu上でDocker運用も可能。[Docker手順](server/README.md#dockerubuntulinux)を参照。
+USBシリアル・環境変数・通知状態の永続化をComposeで設定する。
